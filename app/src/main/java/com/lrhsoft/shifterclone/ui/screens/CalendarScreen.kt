@@ -1,5 +1,17 @@
 package com.lrhsoft.shifterclone.ui.screens
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +48,9 @@ import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,7 +62,9 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,12 +72,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lrhsoft.shifterclone.alarm.AlarmScheduler
 import com.lrhsoft.shifterclone.data.LaborRightsCalculator
 import com.lrhsoft.shifterclone.data.StatsCalculator
 import com.lrhsoft.shifterclone.model.Shift
@@ -101,6 +119,63 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     val showPatternsList by viewModel.showPatternsList.collectAsState()
     val savedPatterns by viewModel.savedPatterns.collectAsState()
     val showPatternConfirmBar by viewModel.showPatternConfirmBar.collectAsState()
+
+    // --- Permisos en tiempo de ejecución, pedidos cuando se necesitan ---
+    val context = LocalContext.current
+    fun calendarPermissionGranted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+    var hasCalendarPermission by remember { mutableStateOf(calendarPermissionGranted()) }
+    var showExactAlarmDialog by remember { mutableStateOf(false) }
+
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        hasCalendarPermission = calendarPermissionGranted()
+        if (hasCalendarPermission) {
+            viewModel.setExportMessage(null)
+            viewModel.refreshCalendarList()
+        } else {
+            viewModel.setExportMessage(
+                "Sin permiso de calendario no puedo exportar ahí; " +
+                    "puedes compartir el archivo .ics, que no necesita permisos."
+            )
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                context,
+                "Sin permiso de notificaciones, las alarmas no se mostrarán. " +
+                    "Puedes concederlo en Ajustes > Aplicaciones > Txandaka.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+    // Al crear una alarma (nota o turno): notificaciones en Android 13+ y,
+    // si falta el permiso de alarma exacta, aviso con salida a Ajustes
+    // (mientras tanto la alarma queda programada como inexacta).
+    fun ensureAlarmPermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (!AlarmScheduler(context).canScheduleExact()) {
+            showExactAlarmDialog = true
+        }
+    }
+    LaunchedEffect(state.showExport) {
+        if (state.showExport) {
+            hasCalendarPermission = calendarPermissionGranted()
+            if (hasCalendarPermission) viewModel.refreshCalendarList()
+        }
+    }
 
     val locale = Locale("es", "ES")
     val headerTitle = when (state.topTab) {
@@ -193,7 +268,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 )
             }
             when (state.topTab) {
-                TopTab.MONTH -> MonthPane(state, viewModel, Modifier.weight(1f))
+                TopTab.MONTH -> MonthPane(state, viewModel, Modifier.weight(1f), onPaintShiftWithAlarm = { ensureAlarmPermissions() })
                 TopTab.YEAR -> YearOverview(
                     year = state.yearViewYear,
                     assignments = state.assignments,
@@ -233,7 +308,10 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
         ShiftEditorDialog(
             shift = state.editingShift,
             onDismiss = { viewModel.dismissShiftEditor() },
-            onSave = { viewModel.saveShift(it) },
+            onSave = { shift ->
+                if (shift.autoAlarm) ensureAlarmPermissions()
+                viewModel.saveShift(shift)
+            },
             onDelete = if (state.editingShift != null) {
                 { shift: Shift -> viewModel.deleteShift(shift) }
             } else null
@@ -250,7 +328,10 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             note = note,
             contracts = dayContracts,
             onDismiss = { viewModel.dismissDayDetail() },
-            onSave = { viewModel.saveNote(it) },
+            onSave = { note ->
+                if (note.hasAlarm) ensureAlarmPermissions()
+                viewModel.saveNote(note)
+            },
             onDelete = { viewModel.deleteNote(date.year, date.monthValue, date.dayOfMonth) },
             onContractClick = { viewModel.focusContract(it) }
         )
@@ -289,13 +370,35 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             includeRest = state.exportIncludeRest,
             isLoading = state.exportLoading,
             statusMessage = state.exportMessage,
-            hasCalendarPermission = true,
+            hasCalendarPermission = hasCalendarPermission,
             onSelectCalendar = { viewModel.selectExportCalendar(it) },
             onRangeChange = { viewModel.setExportRange(it) },
             onIncludeRestChange = { viewModel.setExportIncludeRest(it) },
-            onRequestPermission = { },
+            onRequestPermission = {
+                calendarPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.READ_CALENDAR,
+                        Manifest.permission.WRITE_CALENDAR
+                    )
+                )
+            },
             onExportToCalendar = { viewModel.exportToDeviceCalendar() },
-            onShareIcs = { viewModel.buildIcsShareIntent()?.let { } },
+            onShareIcs = {
+                val intent = viewModel.buildIcsShareIntent()
+                if (intent != null) {
+                    try {
+                        context.startActivity(
+                            Intent.createChooser(intent, "Compartir turnos (.ics)")
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            "No hay ninguna app para compartir el .ics",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            },
             onDismiss = { viewModel.dismissExport() }
         )
     }
@@ -346,6 +449,42 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             onSaveContracts = { viewModel.saveContracts(it) },
             onOpenContract = { viewModel.focusContract(it) },
             onDismiss = { viewModel.dismissContracts() }
+        )
+    }
+    if (showExactAlarmDialog) {
+        AlertDialog(
+            onDismissRequest = { showExactAlarmDialog = false },
+            title = { Text("Alarmas exactas desactivadas") },
+            text = {
+                Text(
+                    "Android no deja a Txandaka programar alarmas exactas, así que " +
+                        "sonarán cerca de la hora elegida, pero puede que unos minutos " +
+                        "después. Puedes conceder el permiso en Ajustes."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExactAlarmDialog = false
+                    try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            "Busca «Alarmas y recordatorios» en Ajustes > Aplicaciones > Txandaka",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }) { Text("Abrir Ajustes") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExactAlarmDialog = false }) {
+                    Text("Ahora no")
+                }
+            }
         )
     }
 }

@@ -14,7 +14,7 @@ import com.lrhsoft.shifterclone.MainActivity
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Alarma Shifter"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Alarma Txandaka"
         val body = intent.getStringExtra(EXTRA_BODY) ?: "Tienes un recordatorio"
         val noteKey = intent.getStringExtra(EXTRA_NOTE_KEY) ?: ""
 
@@ -22,7 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     private fun showNotification(context: Context, title: String, body: String, noteKey: String) {
-        val channelId = "shifter_alarms"
+        val channelId = "txandaka_alarms"
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -35,7 +35,10 @@ object WidgetDataLoader {
     suspend fun load(context: Context): WidgetSnapshot {
         val repo = ShiftRepository(context.applicationContext)
         val shifts = repo.shiftsFlow.first()
-        val assignments = repo.assignmentsFlow.first()
+        // Los turnos se guardan por centro (assignments_by_center); la clave
+        // legacy "assignments" ya no se escribe y dejaba los widgets viejos.
+        val center = repo.selectedCenterFlow.first()
+        val assignments = repo.assignmentsByCenterFlow.first()[center] ?: emptyMap()
         return WidgetSnapshot(shifts, assignments)
     }
 }
