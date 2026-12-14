@@ -14,11 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
@@ -27,12 +28,16 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,8 +48,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,8 +80,11 @@ import com.lrhsoft.shifterclone.ui.components.StatsPeriod
 import com.lrhsoft.shifterclone.ui.components.StatsSheet
 import com.lrhsoft.shifterclone.ui.components.YearOverview
 import com.lrhsoft.shifterclone.ui.components.YearSummary
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -97,76 +102,45 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     val savedPatterns by viewModel.savedPatterns.collectAsState()
     val showPatternConfirmBar by viewModel.showPatternConfirmBar.collectAsState()
 
+    val locale = Locale("es", "ES")
+    val headerTitle = when (state.topTab) {
+        TopTab.MONTH -> {
+            val monthName = state.currentMonth.month
+                .getDisplayName(TextStyle.FULL, locale)
+                .replaceFirstChar { it.uppercase() }
+            "$monthName ${state.currentMonth.year}"
+        }
+        TopTab.YEAR -> state.yearViewYear.toString()
+        TopTab.SUMMARY -> "Resumen ${state.yearViewYear}"
+    }
+    val headerSubtitle = todaySubtitle(state)
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = { viewModel.openCentersPicker() },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = "Editar centros",
-                                tint = Color.White
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFF546E7A))
-                                .clickable { viewModel.openCentersPicker() }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = state.selectedCenter,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Clip,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Elegir centro",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+            TxandakaHeader(
+                selectedCenter = state.selectedCenter,
+                title = headerTitle,
+                subtitle = headerSubtitle,
+                onCenterClick = { viewModel.openCentersPicker() },
+                onPrevious = {
+                    if (state.topTab == TopTab.MONTH) {
+                        viewModel.previousMonth()
+                    } else {
+                        viewModel.previousYearView()
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF37474F),
-                    titleContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                ),
-                actions = {
-                    IconButton(onClick = { viewModel.openProfile() }) {
-                        Icon(Icons.Default.Person, contentDescription = "Perfil")
+                onNext = {
+                    if (state.topTab == TopTab.MONTH) {
+                        viewModel.nextMonth()
+                    } else {
+                        viewModel.nextYearView()
                     }
-                    IconButton(onClick = { viewModel.openContracts() }) {
-                        Icon(Icons.Default.Work, contentDescription = "Contratos")
-                    }
-                    IconButton(onClick = { viewModel.openStats() }) {
-                        Icon(Icons.Default.BarChart, contentDescription = "Estadisticas")
-                    }
-                    IconButton(onClick = { viewModel.openExport() }) {
-                        Icon(Icons.Default.Upload, contentDescription = "Exportar")
-                    }
-                    IconButton(onClick = { viewModel.goToToday() }) {
-                        Icon(Icons.Default.Today, contentDescription = "Hoy")
-                    }
-                }
+                },
+                onProfile = { viewModel.openProfile() },
+                onContracts = { viewModel.openContracts() },
+                onStats = { viewModel.openStats() },
+                onExport = { viewModel.openExport() },
+                onToday = { viewModel.goToToday() }
             )
         },
         bottomBar = {
@@ -201,11 +175,9 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             }
         },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).background(Color.White)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             TopTabBar(
                 selected = state.topTab,
-                currentMonth = state.currentMonth,
-                year = state.yearViewYear,
                 onSelect = { viewModel.setTopTab(it) }
             )
             if (state.patternAwaitingStart) {
@@ -378,22 +350,172 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     }
 }
 
+/**
+ * Cabecera Txandaka (opción B): marca, selector de centro en pastilla,
+ * menú de desbordamiento con las acciones de siempre, título grande
+ * del mes/año/resumen con flechas y subtítulo con el turno de hoy.
+ * Stateless para poder reutilizarla en las capturas de CI.
+ */
 @Composable
-internal fun MonthHeader(yearMonth: YearMonth, onPrevious: () -> Unit, onNext: () -> Unit) {
-    val monthName = yearMonth.month.getDisplayName(TextStyle.FULL, Locale("es", "ES")).replaceFirstChar { it.uppercase() }
-    Row(
-        modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+internal fun TxandakaHeader(
+    selectedCenter: String,
+    title: String,
+    subtitle: String,
+    onCenterClick: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onProfile: () -> Unit,
+    onContracts: () -> Unit,
+    onStats: () -> Unit,
+    onExport: () -> Unit,
+    onToday: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extra = LocalTxandakaColors.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(extra.header)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        IconButton(onClick = onPrevious) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mes anterior", tint = Color(0xFF212121))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "TXANDAKA",
+                color = extra.onHeader,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.weight(1f))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(extra.onHeader.copy(alpha = 0.14f))
+                    .border(
+                        1.dp,
+                        extra.onHeader.copy(alpha = 0.28f),
+                        RoundedCornerShape(999.dp)
+                    )
+                    .clickable { onCenterClick() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedCenter,
+                    color = extra.onHeader,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Elegir centro",
+                    tint = extra.onHeader,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Más acciones",
+                        tint = extra.onHeader
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Perfil") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        onClick = { menuExpanded = false; onProfile() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Contratos") },
+                        leadingIcon = { Icon(Icons.Default.Work, contentDescription = null) },
+                        onClick = { menuExpanded = false; onContracts() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Estadísticas") },
+                        leadingIcon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                        onClick = { menuExpanded = false; onStats() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Exportar") },
+                        leadingIcon = { Icon(Icons.Default.Upload, contentDescription = null) },
+                        onClick = { menuExpanded = false; onExport() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Hoy") },
+                        leadingIcon = { Icon(Icons.Default.Today, contentDescription = null) },
+                        onClick = { menuExpanded = false; onToday() }
+                    )
+                }
+            }
         }
-        Text("$monthName ${yearMonth.year}".uppercase(Locale("es", "ES")), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF212121))
-        IconButton(onClick = onNext) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Mes siguiente", tint = Color(0xFF212121))
+        Row(
+            modifier = Modifier.padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                color = extra.onHeader,
+                fontWeight = FontWeight.Bold,
+                fontSize = 27.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onPrevious) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "Anterior",
+                    tint = extra.onHeader
+                )
+            }
+            IconButton(onClick = onNext) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Siguiente",
+                    tint = extra.onHeader
+                )
+            }
+        }
+        Text(
+            text = subtitle,
+            color = extra.onHeaderMuted,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+    }
+}
+
+/** Subtítulo de cabecera: turno(s) de hoy en el centro seleccionado. */
+private fun todaySubtitle(state: CalendarUiState, today: LocalDate = LocalDate.now()): String {
+    val key = "${today.year}-${today.monthValue}-${today.dayOfMonth}"
+    val todayShifts = state.assignments[key]?.shiftIds
+        ?.mapNotNull { id -> state.shifts.find { it.id == id } }
+        .orEmpty()
+    if (todayShifts.isEmpty()) return "Hoy sin turno asignado"
+    val parts = todayShifts.map { shift ->
+        val startHour = shift.startHour
+        val endHour = shift.endHour
+        if (startHour != null && endHour != null) {
+            val start = "%02d:%02d".format(startHour, shift.startMinute ?: 0)
+            val end = "%02d:%02d".format(endHour, shift.endMinute ?: 0)
+            "${shift.name} $start–$end"
+        } else {
+            shift.name
         }
     }
+    return "Hoy: " + parts.joinToString(" + ")
 }
 
 @Composable
@@ -401,26 +523,37 @@ internal fun PatternApplyConfirmBar(
     onAccept: () -> Unit,
     onUndo: () -> Unit
 ) {
+    val extra = LocalTxandakaColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF37474F))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(extra.header)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            "Patron aplicado",
-            color = Color.White,
+            "Patrón aplicado",
+            color = extra.onHeader,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
             modifier = Modifier.weight(1f)
         )
         IconButton(onClick = onUndo) {
-            Icon(Icons.Default.Undo, contentDescription = "Revertir patron", tint = Color(0xFFFFCC80))
+            Icon(
+                Icons.Default.Undo,
+                contentDescription = "Revertir patrón",
+                tint = extra.onHeaderMuted
+            )
         }
         IconButton(onClick = onAccept) {
-            Icon(Icons.Default.Check, contentDescription = "Aceptar", tint = Color(0xFF81C784))
+            Icon(
+                Icons.Default.Check,
+                contentDescription = "Aceptar",
+                tint = extra.onHeaderMuted
+            )
         }
     }
 }
@@ -430,48 +563,38 @@ internal fun BottomModeBar(
     mode: EditMode, patternActive: Boolean = false,
     onPaint: () -> Unit, onEdit: () -> Unit, onPattern: () -> Unit, onShifts: () -> Unit
 ) {
-    val selectedColor = Color(0xFFD32F2F)
-    val unselectedColor = Color(0xFF757575)
-    NavigationBar(containerColor = Color(0xFFFAFAFA), contentColor = selectedColor, tonalElevation = 4.dp) {
+    val scheme = MaterialTheme.colorScheme
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = scheme.primary,
+        selectedTextColor = scheme.primary,
+        unselectedIconColor = scheme.onSurfaceVariant,
+        unselectedTextColor = scheme.onSurfaceVariant,
+        indicatorColor = scheme.primaryContainer
+    )
+    NavigationBar(containerColor = scheme.surface, tonalElevation = 4.dp) {
         NavigationBarItem(
             selected = mode == EditMode.PAINT, onClick = onPaint,
             icon = { Icon(Icons.Default.Brush, contentDescription = null) },
-            label = { Text("PINTAR", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = selectedColor, selectedTextColor = selectedColor,
-                unselectedIconColor = unselectedColor, unselectedTextColor = unselectedColor,
-                indicatorColor = selectedColor.copy(alpha = 0.12f)
-            )
+            label = { Text("Pintar", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
+            colors = itemColors
         )
         NavigationBarItem(
             selected = mode == EditMode.EDIT, onClick = onEdit,
             icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-            label = { Text("EDITAR", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = selectedColor, selectedTextColor = selectedColor,
-                unselectedIconColor = unselectedColor, unselectedTextColor = unselectedColor,
-                indicatorColor = selectedColor.copy(alpha = 0.12f)
-            )
+            label = { Text("Editar", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
+            colors = itemColors
         )
         NavigationBarItem(
             selected = patternActive, onClick = onPattern,
             icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-            label = { Text("PATRON", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = selectedColor, selectedTextColor = selectedColor,
-                unselectedIconColor = unselectedColor, unselectedTextColor = unselectedColor,
-                indicatorColor = selectedColor.copy(alpha = 0.12f)
-            )
+            label = { Text("Patrón", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
+            colors = itemColors
         )
         NavigationBarItem(
             selected = false, onClick = onShifts,
             icon = { Icon(Icons.Default.List, contentDescription = null) },
-            label = { Text("TURNOS", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = selectedColor, selectedTextColor = selectedColor,
-                unselectedIconColor = unselectedColor, unselectedTextColor = unselectedColor,
-                indicatorColor = selectedColor.copy(alpha = 0.12f)
-            )
+            label = { Text("Turnos", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
+            colors = itemColors
         )
     }
 }
@@ -481,31 +604,86 @@ internal fun PaintPaletteBar(
     shifts: List<Shift>, selectedId: String?, isEraser: Boolean,
     onSelectShift: (String) -> Unit, onSelectEraser: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = LocalTxandakaColors.current.darkTheme
     Row(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFFECEFF1))
-            .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.background)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                .background(if (isEraser) Color(0xFFD32F2F) else Color(0xFFB0BEC5))
-                .border(if (isEraser) 2.5.dp else 0.dp, Color.Black, RoundedCornerShape(20.dp))
-                .clickable(onClick = onSelectEraser).padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
-            Text("Borrar turno", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
+        PaletteChip(
+            label = "Borrar",
+            container = scheme.surfaceVariant,
+            content = scheme.onSurfaceVariant,
+            bar = null,
+            selected = isEraser,
+            onClick = onSelectEraser
+        )
         shifts.forEach { shift ->
             val selected = !isEraser && shift.id == selectedId
-            Box(
-                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(shift.toComposeColor())
-                    .border(if (selected) 2.5.dp else 0.dp, Color.Black, RoundedCornerShape(20.dp))
-                    .clickable { onSelectShift(shift.id) }.padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Text("${shift.abbreviation} · ${shift.name}", color = shift.toTextComposeColor(),
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            PaletteChip(
+                label = "${shift.abbreviation} · ${shift.name}",
+                container = shiftTint(shift.toComposeColor(), dark),
+                content = shiftOnTint(shift.toComposeColor(), dark),
+                bar = shiftBarColor(shift.toComposeColor(), dark),
+                selected = selected,
+                onClick = { onSelectShift(shift.id) }
+            )
         }
+    }
+}
+
+@Composable
+private fun PaletteChip(
+    label: String,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+    bar: androidx.compose.ui.graphics.Color?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(container)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = RoundedCornerShape(999.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = "Seleccionado",
+                tint = scheme.primary,
+                modifier = Modifier.size(15.dp)
+            )
+        } else if (bar != null) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(bar)
+            )
+        }
+        Text(
+            text = label,
+            color = content,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -514,13 +692,26 @@ internal fun RangeActions(
     hasRange: Boolean, rangeSize: Int,
     onApply: () -> Unit, onClear: () -> Unit, onRepeat: () -> Unit, onClearSelection: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().background(Color(0xFFECEFF1)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.background)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
         if (hasRange) {
-            Text("$rangeSize dia(s) seleccionado(s)", style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFFD32F2F), modifier = Modifier.padding(bottom = 4.dp))
+            Text(
+                "$rangeSize día(s) seleccionado(s)",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             OutlinedButton(onClick = onApply, enabled = hasRange, modifier = Modifier.weight(1f)) {
                 Text("Aplicar", fontSize = 12.sp)
             }
@@ -533,7 +724,7 @@ internal fun RangeActions(
                 Text("Repetir", fontSize = 12.sp)
             }
             IconButton(onClick = onClearSelection, enabled = hasRange) {
-                Icon(Icons.Default.Clear, contentDescription = "Quitar seleccion")
+                Icon(Icons.Default.Clear, contentDescription = "Quitar selección")
             }
         }
     }
