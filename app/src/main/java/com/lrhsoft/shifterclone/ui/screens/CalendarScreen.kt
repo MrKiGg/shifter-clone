@@ -1,6 +1,7 @@
 package com.lrhsoft.shifterclone.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -129,11 +131,59 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             PackageManager.PERMISSION_GRANTED
     var hasCalendarPermission by remember { mutableStateOf(calendarPermissionGranted()) }
     var showExactAlarmDialog by remember { mutableStateOf(false) }
+    var showNotificationSettingsDialog by remember { mutableStateOf(false) }
+
+    // Denegación permanente: ya se pidió alguna vez y Android ya no
+    // muestra el diálogo (rationale = false). Sin esto, pulsar
+    // «Conceder permiso» tras cancelar no hacía nada visible: el
+    // launcher volvía denegado al instante. La salida es Ajustes.
+    val permissionPrefs = remember {
+        context.getSharedPreferences("txandaka_permissions", android.content.Context.MODE_PRIVATE)
+    }
+    fun wasRequested(key: String): Boolean = permissionPrefs.getBoolean(key, false)
+    fun markRequested(key: String) {
+        permissionPrefs.edit().putBoolean(key, true).apply()
+    }
+    fun permanentlyDenied(key: String, vararg permissions: String): Boolean {
+        val activity = context as? Activity ?: return false
+        return wasRequested(key) && permissions.none {
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
+        }
+    }
+    var calendarNeedsSettings by remember {
+        mutableStateOf(
+            permanentlyDenied(
+                "calendar_requested",
+                Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR
+            )
+        )
+    }
+
+    fun openAppSettings() {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                context,
+                "Busca Txandaka en Ajustes > Aplicaciones para conceder el permiso",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
+        markRequested("calendar_requested")
         hasCalendarPermission = calendarPermissionGranted()
+        calendarNeedsSettings = !hasCalendarPermission && permanentlyDenied(
+            "calendar_requested",
+            Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR
+        )
         if (hasCalendarPermission) {
             viewModel.setExportMessage(null)
             viewModel.refreshCalendarList()
@@ -147,32 +197,63 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        markRequested("notifications_requested")
         if (!granted) {
-            Toast.makeText(
-                context,
-                "Sin permiso de notificaciones, las alarmas no se mostrarán. " +
-                    "Puedes concederlo en Ajustes > Aplicaciones > Txandaka.",
-                Toast.LENGTH_LONG
-            ).show()
+            if (permanentlyDenied(
+                    "notifications_requested", Manifest.permission.POST_NOTIFICATIONS
+                )
+            ) {
+                showNotificationSettingsDialog = true
+            } else {
+                Toast.makeText(
+                    context,
+                    "Sin permiso de notificaciones, las alarmas no se mostrarán. " +
+                        "Puedes concederlo en Ajustes > Aplicaciones > Txandaka.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
     // Al crear una alarma (nota o turno): notificaciones en Android 13+ y,
     // si falta el permiso de alarma exacta, aviso con salida a Ajustes
-    // (mientras tanto la alarma queda programada como inexacta).
+    // (mientras tanto la alarma queda programada como inexacta). Con
+    // USE_EXACT_ALARM en el manifest, canScheduleExact suele ser true y
+    // no hay diálogo que pedir; si las notificaciones ya están
+    // concedidas tampoco se pide nada, que es lo correcto.
     fun ensureAlarmPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (permanentlyDenied(
+                    "notifications_requested", Manifest.permission.POST_NOTIFICATIONS
+                )
+            ) {
+                showNotificationSettingsDialog = true
+            } else {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
         if (!AlarmScheduler(context).canScheduleExact()) {
             showExactAlarmDialog = true
         }
     }
+
+    // Confirmación de la alarma programada al pintar/guardar turno.
+    val alarmToast by viewModel.alarmToast.collectAsState()
+    LaunchedEffect(alarmToast) {
+        alarmToast?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearAlarmToast()
+        }
+    }
     LaunchedEffect(state.showExport) {
         if (state.showExport) {
             hasCalendarPermission = calendarPermissionGranted()
+            calendarNeedsSettings = !hasCalendarPermission && permanentlyDenied(
+                "calendar_requested",
+                Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR
+            )
             if (hasCalendarPermission) viewModel.refreshCalendarList()
         }
     }
@@ -371,16 +452,23 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             isLoading = state.exportLoading,
             statusMessage = state.exportMessage,
             hasCalendarPermission = hasCalendarPermission,
+            calendarPermissionNeedsSettings = calendarNeedsSettings,
             onSelectCalendar = { viewModel.selectExportCalendar(it) },
             onRangeChange = { viewModel.setExportRange(it) },
             onIncludeRestChange = { viewModel.setExportIncludeRest(it) },
             onRequestPermission = {
-                calendarPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.READ_CALENDAR,
-                        Manifest.permission.WRITE_CALENDAR
+                // Cada pulsación relanza la petición mientras Android la
+                // muestre; si la denegación ya es permanente, a Ajustes.
+                if (calendarNeedsSettings) {
+                    openAppSettings()
+                } else {
+                    calendarPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.READ_CALENDAR,
+                            Manifest.permission.WRITE_CALENDAR
+                        )
                     )
-                )
+                }
             },
             onExportToCalendar = { viewModel.exportToDeviceCalendar() },
             onShareIcs = {
@@ -482,6 +570,31 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             },
             dismissButton = {
                 TextButton(onClick = { showExactAlarmDialog = false }) {
+                    Text("Ahora no")
+                }
+            }
+        )
+    }
+    if (showNotificationSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotificationSettingsDialog = false },
+            title = { Text("Notificaciones desactivadas") },
+            text = {
+                Text(
+                    "Android ya no muestra el diálogo de permiso porque se " +
+                        "denegó antes, y sin notificaciones las alarmas de " +
+                        "turno no se verán. Puedes concederlo en Ajustes > " +
+                        "Aplicaciones > Txandaka > Notificaciones."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showNotificationSettingsDialog = false
+                    openAppSettings()
+                }) { Text("Abrir Ajustes") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotificationSettingsDialog = false }) {
                     Text("Ahora no")
                 }
             }

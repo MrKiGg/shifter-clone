@@ -5,6 +5,8 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lrhsoft.shifterclone.alarm.AlarmScheduler
+import com.lrhsoft.shifterclone.alarm.PlannedShiftAlarm
+import com.lrhsoft.shifterclone.alarm.ShiftAlarmLogic
 import com.lrhsoft.shifterclone.data.PayrollCalculator
 import com.lrhsoft.shifterclone.data.ShiftRepository
 import com.lrhsoft.shifterclone.data.StatsCalculator
@@ -99,15 +101,21 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             // Al abrir, deja las alarmas de turno al día (p. ej. tras
             // conceder el permiso de alarma exacta en Ajustes).
             resyncShiftAlarms()
+            refreshWidgets()
         }
     }
+
+    /** Confirmación visible de la próxima alarma programada (toast). */
+    private val _alarmToast = MutableStateFlow<String?>(null)
+    val alarmToast: StateFlow<String?> = _alarmToast
+    fun clearAlarmToast() { _alarmToast.value = null }
 
     private fun refreshWidgets() { WidgetUpdater.refreshAll(getApplication()) }
 
     /** Reprograma las alarmas de turno desde lo guardado (centro seleccionado). */
-    private suspend fun resyncShiftAlarms() {
+    private suspend fun resyncShiftAlarms(): List<PlannedShiftAlarm> {
         val center = repo.selectedCenterFlow.first()
-        alarmScheduler.resyncShiftAlarms(
+        return alarmScheduler.resyncShiftAlarms(
             center = center,
             assignments = repo.assignmentsByCenterFlow.first()[center] ?: emptyMap(),
             shifts = repo.shiftsFlow.first()
@@ -115,9 +123,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Tras pintar/editar/borrar: widgets y alarmas reflejan lo guardado. */
-    private suspend fun syncAfterChange() {
+    private suspend fun syncAfterChange(): List<PlannedShiftAlarm> {
         refreshWidgets()
-        resyncShiftAlarms()
+        return resyncShiftAlarms()
     }
 
     private val _currentMonth = MutableStateFlow(YearMonth.now())
@@ -331,11 +339,19 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             }; return
         }
         val selectedId = _selectedShiftId.value ?: return
+        val wasPainted = uiState.value.assignments[
+            DayAssignment.key(date.year, date.monthValue, date.dayOfMonth)
+        ]?.shiftIds?.contains(selectedId) == true
         viewModelScope.launch {
             // Dos turnos por día: añade el segundo, quita el ya pintado
             // o sustituye el segundo (ver DayPaintLogic).
             repo.toggleShiftOnDay(date.year, date.monthValue, date.dayOfMonth, selectedId, center = center)
-            syncAfterChange()
+            val planned = syncAfterChange()
+            // Confirmación con la fecha real si esta pintada programa alarma.
+            if (!wasPainted) {
+                planned.firstOrNull { it.date == date && it.shift.id == selectedId }
+                    ?.let { _alarmToast.value = ShiftAlarmLogic.toastLabel(it) }
+            }
         }
     }
 
@@ -412,7 +428,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val current = uiState.value.shifts.toMutableList()
             val index = current.indexOfFirst { it.id == shift.id }
             if (index >= 0) current[index] = shift else current.add(shift)
-            repo.saveShifts(current); syncAfterChange()
+            repo.saveShifts(current)
+            val planned = syncAfterChange()
+            if (shift.autoAlarm) {
+                planned.firstOrNull { it.shift.id == shift.id }
+                    ?.let { _alarmToast.value = ShiftAlarmLogic.toastLabel(it) }
+            }
             if (index < 0) _selectedShiftId.value = shift.id
             dismissShiftEditor()
         }

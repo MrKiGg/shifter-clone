@@ -4,6 +4,8 @@ import com.lrhsoft.shifterclone.model.DayAssignment
 import com.lrhsoft.shifterclone.model.Shift
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Una alarma de turno ya resuelta: cuándo suena y con qué clave se programa/cancela. */
 data class PlannedShiftAlarm(
@@ -72,5 +74,18 @@ object ShiftAlarmLogic {
             }
         }
         return planned.sortedBy { it.triggerAt }
+    }
+
+    /**
+     * Texto de confirmación para el usuario con el instante real en que
+     * sonará la alarma (p. ej. «Alarma programada: martes 15 de
+     * diciembre, 06:30»). Permite verificar sin esperar a que suene.
+     */
+    fun toastLabel(alarm: PlannedShiftAlarm): String {
+        val day = alarm.triggerAt.format(
+            DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale("es", "ES"))
+        )
+        val time = alarm.triggerAt.format(DateTimeFormatter.ofPattern("HH:mm"))
+        return "Alarma programada: $day, $time"
     }
 }

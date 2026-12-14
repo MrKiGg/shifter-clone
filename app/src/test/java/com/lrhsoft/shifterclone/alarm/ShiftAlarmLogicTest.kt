@@ -75,6 +75,31 @@ class ShiftAlarmLogicTest {
     }
 
     @Test
+    fun `toastLabel muestra el instante real de disparo`() {
+        // 15 de diciembre de 2026 es martes; alarma el mismo día 06:30.
+        val alarm = PlannedShiftAlarm(
+            key = "shift|Basurto|2026-12-15|m",
+            date = LocalDate.of(2026, 12, 15),
+            shift = manana,
+            triggerAt = LocalDateTime.of(2026, 12, 15, 6, 30)
+        )
+        assertEquals(
+            "Alarma programada: martes 15 de diciembre, 06:30",
+            ShiftAlarmLogic.toastLabel(alarm)
+        )
+        // Día anterior: el toast dice el día en que suena, no el del turno.
+        val dayBefore = alarm.copy(
+            date = LocalDate.of(2027, 1, 1),
+            shift = nocheDiaAnterior,
+            triggerAt = LocalDateTime.of(2026, 12, 31, 21, 0)
+        )
+        assertEquals(
+            "Alarma programada: jueves 31 de diciembre, 21:00",
+            ShiftAlarmLogic.toastLabel(dayBefore)
+        )
+    }
+
+    @Test
     fun `asignaciones de turnos borrados se ignoran`() {
         val planned = ShiftAlarmLogic.plannedAlarms(
             center = "Cruces",

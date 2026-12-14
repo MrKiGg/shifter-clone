@@ -85,11 +85,12 @@ class AlarmScheduler(private val context: Context) {
      * cambio de centro...). Las claves programadas se recuerdan en
      * SharedPreferences para poder cancelar las obsoletas tras reiniciar.
      */
+    /** Devuelve las alarmas que quedan programadas, ordenadas por disparo. */
     fun resyncShiftAlarms(
         center: String,
         assignments: Map<String, DayAssignment>,
         shifts: List<Shift>
-    ) {
+    ): List<PlannedShiftAlarm> {
         val planned = ShiftAlarmLogic.plannedAlarms(center, assignments, shifts)
         val plannedKeys = planned.map { it.key }.toSet()
 
@@ -107,6 +108,7 @@ class AlarmScheduler(private val context: Context) {
             )
         }
         prefs.edit().putStringSet(KEY_SCHEDULED_SHIFT_ALARMS, plannedKeys).apply()
+        return planned
     }
 
     private fun shiftAlarmBody(alarm: PlannedShiftAlarm): String {
