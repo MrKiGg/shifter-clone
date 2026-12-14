@@ -56,7 +56,7 @@ fun TopTabBar(
                     .clickable { onSelect(tab) }
                     .semantics {
                         role = Role.Tab
-                        selected = isSelected
+                        this.selected = isSelected
                         contentDescription = label
                     }
                     .padding(vertical = 8.dp),
