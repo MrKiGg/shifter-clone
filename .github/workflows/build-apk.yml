@@ -2,6 +2,7 @@ name: Build APK
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [ main, master ]
 
@@ -30,12 +31,51 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Sin acceso a logs, las anotaciones llevan el diagnóstico:
+      # se publican las primeras líneas de error de Gradle/Kotlin.
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug --stacktrace 2>&1 | tee build.log || {
+            echo "::error::assembleDebug ha fallado; primeras líneas de error:"
+            grep -E "^(e: |error:|FAILURE|BUILD FAILED|.*\.kt:[0-9]+)" build.log \
+              | head -n 10 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
 
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: shifter-clone-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
+
+      # Capturas visuales Roborazzi (claro y oscuro) para revisar el
+      # diseño sin emulador. Se graban siempre, aunque el APK falle,
+      # para que el artefacto lleve lo que se haya podido generar.
+      - name: Record screenshots
+        if: always()
+        run: |
+          set -o pipefail
+          gradle recordRoborazziDebug --stacktrace 2>&1 | tee screenshots.log || {
+            echo "::error::recordRoborazziDebug ha fallado; primeras líneas de error:"
+            grep -E "^(e: |error:|FAILURE|BUILD FAILED|.*\.kt:[0-9]+|.*FAILED)" screenshots.log \
+              | head -n 10 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            # Excepciones de los tests, si las hay.
+            grep -rhoE "<failure message=\"[^\"]{1,200}" \
+              app/build/test-results/testDebugUnitTest 2>/dev/null \
+              | head -n 5 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/src/test/snapshots/*.png
+          if-no-files-found: ignore
