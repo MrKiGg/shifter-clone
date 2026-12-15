@@ -30,9 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.Hyphenation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -190,7 +188,6 @@ fun CalendarDayCell(
                     text = note,
                     fontSize = 9.sp,
                     lineHeight = 11.sp,
-                    style = TextStyle(hyphenation = Hyphenation.None),
                     fontWeight = FontWeight.Medium,
                     color = scheme.onSurface,
                     maxLines = 4,
