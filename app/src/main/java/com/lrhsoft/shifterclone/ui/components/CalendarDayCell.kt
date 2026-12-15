@@ -186,8 +186,9 @@ fun CalendarDayCell(
                 )
                 Text(
                     text = note,
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.5.sp,
+                    letterSpacing = (-0.2).sp,
                     fontWeight = FontWeight.Medium,
                     color = scheme.onSurface,
                     maxLines = 4,

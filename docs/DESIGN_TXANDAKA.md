@@ -45,7 +45,7 @@ con el contorno del mes.
   ocupa casi toda la celda (inset 3dp, esquinas 9dp) con fondo de
   superficie semitransparente (~55% en claro, ~58% en oscuro), de
   modo que el tinte y la barra de color del turno se perciben debajo.
-  Dentro, iconito de nota arriba a la izquierda y el texto a 9sp,
+  Dentro, iconito de nota arriba a la izquierda y el texto a 8,5sp,
   hasta 4 líneas con elipsis, con hueco arriba para iconos/número y
   abajo para la abreviatura. Número, abreviatura(s) y alarma se
   dibujan sobre la capa y siguen leyéndose; el punto ámbar solo
