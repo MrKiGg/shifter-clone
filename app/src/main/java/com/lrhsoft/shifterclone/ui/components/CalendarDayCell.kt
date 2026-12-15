@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.StickyNote
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -176,7 +176,7 @@ fun CalendarDayCell(
                     )
             ) {
                 Icon(
-                    imageVector = Icons.Default.StickyNote,
+                    imageVector = Icons.Default.Edit,
                     contentDescription = null,
                     tint = extra.noteDot,
                     modifier = Modifier
