@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -63,7 +64,7 @@ import java.time.YearMonth
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h1200dp")
+@Config(sdk = [35], qualifiers = "w412dp-h1320dp")
 class Phase2ScreenshotTest {
 
     @get:Rule
@@ -108,18 +109,21 @@ private fun EditorFixture() {
     val manana = Shift.DEFAULT_SHIFTS.first { it.abbreviation == "M" }
     Column(
         modifier = Modifier
-            .size(width = 412.dp, height = 1120.dp)
+            .size(width = 412.dp, height = 1240.dp)
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
-                .padding(20.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant
+            )
         ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
             Text(
                 "Editar turno",
                 fontSize = 20.sp,
@@ -137,6 +141,7 @@ private fun EditorFixture() {
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = {}) { Text("Guardar") }
             }
+        }
         }
     }
 }
@@ -161,10 +166,10 @@ private fun StatsFixture() {
             ShiftBreakdown(byAbbr.getValue("V"), 2, 0.0, 0.0)
         )
     )
-    Box(
-        modifier = Modifier
-            .size(width = 412.dp, height = 1060.dp)
-            .background(MaterialTheme.colorScheme.surface)
+    Surface(
+        modifier = Modifier.size(width = 412.dp, height = 1060.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         StatsContent(
             summary = summary,
@@ -205,10 +210,10 @@ private fun ContractsFixture() {
             hasTurnicidad = false
         )
     )
-    Box(
-        modifier = Modifier
-            .size(width = 412.dp, height = 980.dp)
-            .background(MaterialTheme.colorScheme.surface)
+    Surface(
+        modifier = Modifier.size(width = 412.dp, height = 980.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         ContractsContent(
             contracts = contracts,
