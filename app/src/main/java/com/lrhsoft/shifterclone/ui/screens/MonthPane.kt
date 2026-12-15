@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,37 +45,66 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun MonthPane(
     state: CalendarUiState,
     viewModel: CalendarViewModel,
+    transition: MonthTransitionState,
+    transitionScope: CoroutineScope,
+    animationsEnabled: Boolean,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     // Se avisa antes de pintar un turno con alarma automática, para
     // poder pedir los permisos de notificación/alarma exacta a tiempo.
     onPaintShiftWithAlarm: () -> Unit = {}
 ) {
-    var dragAccum by remember { mutableFloatStateOf(0f) }
     val contracts by viewModel.contracts.collectAsState()
     val focusedContractId by viewModel.focusedContractId.collectAsState()
     val extra = LocalTxandakaColors.current
+    var paneWidthPx by remember { mutableFloatStateOf(1f) }
+    // Solo booleanos derivados: el progreso en sí se lee en
+    // graphicsLayer y no recompone las celdas en cada frame.
+    val showIncoming by remember {
+        derivedStateOf { transition.progress.value != 0f }
+    }
+    val incomingMonth by remember {
+        derivedStateOf { transition.incomingMonth() }
+    }
+
+    fun commit(direction: Int) {
+        if (direction > 0) viewModel.nextMonth() else viewModel.previousMonth()
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .pointerInput(state.currentMonth) {
+            .onSizeChanged { paneWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(transition, animationsEnabled) {
+                val velocityTracker = VelocityTracker()
                 detectHorizontalDragGestures(
+                    onDragStart = { velocityTracker.resetTracking() },
                     onDragEnd = {
-                        when {
-                            dragAccum < -80f -> viewModel.nextMonth()
-                            dragAccum > 80f -> viewModel.previousMonth()
+                        val velocity = velocityTracker.calculateVelocity().x / paneWidthPx
+                        transitionScope.launch {
+                            transition.settle(velocity, animationsEnabled, ::commit)
                         }
-                        dragAccum = 0f
                     },
-                    onDragCancel = { dragAccum = 0f },
-                    onHorizontalDrag = { _, amount -> dragAccum += amount }
+                    onDragCancel = {
+                        transitionScope.launch {
+                            transition.settle(0f, animationsEnabled, ::commit)
+                        }
+                    },
+                    onHorizontalDrag = { change, amount ->
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        if (!transition.settling) {
+                            val target = transition.progress.value + amount / paneWidthPx
+                            transitionScope.launch { transition.dragTo(target) }
+                        }
+                    }
                 )
             }
     ) {
@@ -112,27 +144,49 @@ fun MonthPane(
                 )
             }
         }
-        MonthGrid(
+        // Deslizamiento con parallax: el mes entrante se renderiza de
+        // verdad detrás (turnos, notas, festivos y su contorno) y solo
+        // mientras dura el gesto o el muelle de cierre.
+        @Composable
+        fun grid(yearMonth: YearMonth, interactive: Boolean) {
+            MonthGrid(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 8.dp),
+                yearMonth = yearMonth,
+                assignments = state.assignments,
+                shifts = state.shifts,
+                notes = state.notes,
+                selectedRange = if (interactive) state.selectedRange else null,
+                contracts = contracts,
+                focusedContractId = focusedContractId,
+                selectedCenter = state.selectedCenter,
+                today = today,
+                onDayClick = { y, m, d ->
+                    // Durante el arrastre/cierre no se pinta: el toque
+                    // que aterriza al final del gesto no debe pintar.
+                    if (interactive && !transition.isActive) {
+                        if (state.editMode == EditMode.PAINT && !state.isEraserSelected &&
+                            state.shifts.find { it.id == state.selectedShiftId }?.autoAlarm == true
+                        ) onPaintShiftWithAlarm()
+                        viewModel.onDayClicked(y, m, d)
+                    }
+                },
+                onDayLongClick = { y, m, d ->
+                    if (interactive && !transition.isActive) {
+                        viewModel.onDayLongPressed(y, m, d)
+                    }
+                }
+            )
+        }
+        MonthParallaxLayers(
+            progress = { transition.progress.value },
+            showIncoming = showIncoming,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            yearMonth = state.currentMonth,
-            assignments = state.assignments,
-            shifts = state.shifts,
-            notes = state.notes,
-            selectedRange = state.selectedRange,
-            contracts = contracts,
-            focusedContractId = focusedContractId,
-            selectedCenter = state.selectedCenter,
-            today = today,
-            onDayClick = { y, m, d ->
-                if (state.editMode == EditMode.PAINT && !state.isEraserSelected &&
-                    state.shifts.find { it.id == state.selectedShiftId }?.autoAlarm == true
-                ) onPaintShiftWithAlarm()
-                viewModel.onDayClicked(y, m, d)
-            },
-            onDayLongClick = { y, m, d -> viewModel.onDayLongPressed(y, m, d) }
+                .fillMaxWidth(),
+            incoming = { grid(incomingMonth, interactive = false) },
+            current = { grid(transition.baseMonth, interactive = true) }
         )
     }
 }

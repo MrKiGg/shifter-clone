@@ -70,11 +70,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,8 +102,10 @@ import com.lrhsoft.shifterclone.ui.components.StatsSheet
 import com.lrhsoft.shifterclone.ui.components.YearOverview
 import com.lrhsoft.shifterclone.ui.components.YearSummary
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
 import com.lrhsoft.shifterclone.ui.theme.shiftTint
 import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
@@ -121,8 +125,33 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     val savedPatterns by viewModel.savedPatterns.collectAsState()
     val showPatternConfirmBar by viewModel.showPatternConfirmBar.collectAsState()
 
-    // --- Permisos en tiempo de ejecución, pedidos cuando se necesitan ---
+    // --- Transición de mes con parallax (opción B) ---
+    // El estado vive aquí para que flechas y título de la cabecera
+    // animen lo mismo que el arrastre en MonthPane.
+    val monthTransition = rememberMonthTransitionState(state.currentMonth)
+    val transitionScope = rememberCoroutineScope()
     val context = LocalContext.current
+    // «Reducir animaciones» del sistema: escala de animador a 0 =
+    // cambio de mes instantáneo, sin deslizamiento.
+    val animationsEnabled = remember {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) != 0f
+    }
+    LaunchedEffect(state.currentMonth) {
+        monthTransition.syncExternal(state.currentMonth)
+    }
+    fun animateMonth(direction: Int) {
+        transitionScope.launch {
+            monthTransition.animateDirection(direction, animationsEnabled) {
+                if (it > 0) viewModel.nextMonth() else viewModel.previousMonth()
+            }
+        }
+    }
+
+    // --- Permisos en tiempo de ejecución, pedidos cuando se necesitan ---
     fun calendarPermissionGranted(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
             PackageManager.PERMISSION_GRANTED &&
@@ -258,13 +287,16 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     }
 
     val locale = Locale("es", "ES")
+    fun monthTitle(yearMonth: YearMonth): String {
+        val monthName = yearMonth.month
+            .getDisplayName(TextStyle.FULL, locale)
+            .replaceFirstChar { it.uppercase() }
+        return "$monthName ${yearMonth.year}"
+    }
+    // En Mes, el título sigue al mes en reposo de la transición y
+    // funde hacia el entrante durante el gesto (ver TxandakaHeader).
     val headerTitle = when (state.topTab) {
-        TopTab.MONTH -> {
-            val monthName = state.currentMonth.month
-                .getDisplayName(TextStyle.FULL, locale)
-                .replaceFirstChar { it.uppercase() }
-            "$monthName ${state.currentMonth.year}"
-        }
+        TopTab.MONTH -> monthTitle(monthTransition.baseMonth)
         TopTab.YEAR -> state.yearViewYear.toString()
         TopTab.SUMMARY -> "Resumen ${state.yearViewYear}"
     }
@@ -276,17 +308,24 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 selectedCenter = state.selectedCenter,
                 title = headerTitle,
                 subtitle = headerSubtitle,
+                titleProgress = if (state.topTab == TopTab.MONTH) {
+                    { monthTransition.progress.value }
+                } else {
+                    null
+                },
+                titleNext = monthTitle(monthTransition.baseMonth.plusMonths(1)),
+                titlePrevious = monthTitle(monthTransition.baseMonth.minusMonths(1)),
                 onCenterClick = { viewModel.openCentersPicker() },
                 onPrevious = {
                     if (state.topTab == TopTab.MONTH) {
-                        viewModel.previousMonth()
+                        animateMonth(-1)
                     } else {
                         viewModel.previousYearView()
                     }
                 },
                 onNext = {
                     if (state.topTab == TopTab.MONTH) {
-                        viewModel.nextMonth()
+                        animateMonth(1)
                     } else {
                         viewModel.nextYearView()
                     }
@@ -295,7 +334,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 onContracts = { viewModel.openContracts() },
                 onStats = { viewModel.openStats() },
                 onExport = { viewModel.openExport() },
-                onToday = { viewModel.goToToday() }
+                onToday = { if (!monthTransition.isActive) viewModel.goToToday() }
             )
         },
         bottomBar = {
@@ -348,7 +387,15 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 )
             }
             when (state.topTab) {
-                TopTab.MONTH -> MonthPane(state, viewModel, Modifier.weight(1f), onPaintShiftWithAlarm = { ensureAlarmPermissions() })
+                TopTab.MONTH -> MonthPane(
+                    state = state,
+                    viewModel = viewModel,
+                    transition = monthTransition,
+                    transitionScope = transitionScope,
+                    animationsEnabled = animationsEnabled,
+                    modifier = Modifier.weight(1f),
+                    onPaintShiftWithAlarm = { ensureAlarmPermissions() }
+                )
                 TopTab.YEAR -> YearOverview(
                     year = state.yearViewYear,
                     assignments = state.assignments,
@@ -618,6 +665,11 @@ internal fun TxandakaHeader(
     selectedCenter: String,
     title: String,
     subtitle: String,
+    // Transición de mes con parallax: progreso del gesto y títulos
+    // vecinos para fundir el título sin parpadeos. Null fuera de Mes.
+    titleProgress: (() -> Float)? = null,
+    titleNext: String = title,
+    titlePrevious: String = title,
     onCenterClick: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -719,15 +771,50 @@ internal fun TxandakaHeader(
             modifier = Modifier.padding(top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                color = extra.onHeader,
-                fontWeight = FontWeight.Bold,
-                fontSize = 27.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            // Título con fundido corto sincronizado con el parallax:
+            // el saliente se desplaza con el gesto y se atenúa, el
+            // entrante aparece desde el lado contrario. El progreso
+            // se lee aquí dentro para no recomponer el resto.
+            Box(modifier = Modifier.weight(1f)) {
+                val progress = titleProgress?.invoke() ?: 0f
+                if (progress == 0f) {
+                    Text(
+                        text = title,
+                        color = extra.onHeader,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 27.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    val fraction = kotlin.math.abs(progress).coerceIn(0f, 1f)
+                    val direction = if (progress < 0f) 1f else -1f
+                    Text(
+                        text = title,
+                        color = extra.onHeader,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 27.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = -direction * fraction * 28.dp.toPx()
+                            alpha = 1f - fraction
+                        }
+                    )
+                    Text(
+                        text = if (direction > 0f) titleNext else titlePrevious,
+                        color = extra.onHeader,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 27.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = direction * (1f - fraction) * 28.dp.toPx()
+                            alpha = fraction
+                        }
+                    )
+                }
+            }
             IconButton(onClick = onPrevious) {
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowLeft,
