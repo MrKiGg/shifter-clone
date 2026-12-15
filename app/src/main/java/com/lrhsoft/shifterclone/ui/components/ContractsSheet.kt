@@ -86,6 +86,7 @@ fun ContractsSheet(
 }
 
 /** Contenido de contratos, reutilizable en las capturas de CI. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ContractsContent(
     contracts: List<WorkContract>,

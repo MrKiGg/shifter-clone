@@ -96,6 +96,7 @@ fun StatsSheet(
 }
 
 /** Contenido de estadísticas, reutilizable en las capturas de CI. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatsContent(
     summary: StatsSummary,
