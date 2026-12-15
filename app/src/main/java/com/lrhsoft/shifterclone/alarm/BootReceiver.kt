@@ -17,9 +17,15 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = ShiftRepository(context)
-                val notes = repo.notesFlow.first()
                 val scheduler = AlarmScheduler(context)
-                scheduler.rescheduleAll(notes.values)
+                scheduler.rescheduleAll(repo.notesFlow.first().values)
+                // Las alarmas de turno también se pierden al reiniciar.
+                val center = repo.selectedCenterFlow.first()
+                scheduler.resyncShiftAlarms(
+                    center = center,
+                    assignments = repo.assignmentsByCenterFlow.first()[center] ?: emptyMap(),
+                    shifts = repo.shiftsFlow.first()
+                )
             } finally {
                 pendingResult.finish()
             }

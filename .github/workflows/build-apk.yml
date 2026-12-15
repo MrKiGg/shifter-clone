@@ -55,6 +55,25 @@ jobs:
       # Capturas visuales Roborazzi (claro y oscuro) para revisar el
       # diseño sin emulador. Se graban siempre, aunque el APK falle,
       # para que el artefacto lleve lo que se haya podido generar.
+      # Tests unitarios JVM (lógica pura: dos turnos/día, alarmas, .ics).
+      # recordRoborazziDebug también los ejecuta; este paso los deja
+      # explícitos y falla antes de grabar capturas si algo se rompe.
+      - name: Unit tests
+        if: always()
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --stacktrace 2>&1 | tee tests.log || {
+            echo "::error::testDebugUnitTest ha fallado; primeras líneas de error:"
+            grep -E "^(e: |error:|FAILURE|BUILD FAILED|.*\.kt:[0-9]+|.*FAILED)" tests.log \
+              | head -n 10 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            grep -rhoE "<failure message=\"[^\"]{1,200}" \
+              app/build/test-results/testDebugUnitTest 2>/dev/null \
+              | head -n 5 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
+
       - name: Record screenshots
         if: always()
         run: |

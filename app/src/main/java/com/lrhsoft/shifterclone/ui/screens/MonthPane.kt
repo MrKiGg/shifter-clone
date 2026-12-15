@@ -48,7 +48,10 @@ fun MonthPane(
     state: CalendarUiState,
     viewModel: CalendarViewModel,
     modifier: Modifier = Modifier,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    // Se avisa antes de pintar un turno con alarma automática, para
+    // poder pedir los permisos de notificación/alarma exacta a tiempo.
+    onPaintShiftWithAlarm: () -> Unit = {}
 ) {
     var dragAccum by remember { mutableFloatStateOf(0f) }
     val contracts by viewModel.contracts.collectAsState()
@@ -123,7 +126,12 @@ fun MonthPane(
             focusedContractId = focusedContractId,
             selectedCenter = state.selectedCenter,
             today = today,
-            onDayClick = { y, m, d -> viewModel.onDayClicked(y, m, d) },
+            onDayClick = { y, m, d ->
+                if (state.editMode == EditMode.PAINT && !state.isEraserSelected &&
+                    state.shifts.find { it.id == state.selectedShiftId }?.autoAlarm == true
+                ) onPaintShiftWithAlarm()
+                viewModel.onDayClicked(y, m, d)
+            },
             onDayLongClick = { y, m, d -> viewModel.onDayLongPressed(y, m, d) }
         )
     }
@@ -235,7 +243,7 @@ internal fun MonthGrid(
                             } else {
                                 emptyList()
                             }
-                            val note = if (inMonth) notes[key] else null
+                            val note = notes[key]
                             val isInRange = selectedRange?.contains(date) == true
                             val isEndpoint = date == selectedRange?.start ||
                                 date == selectedRange?.end

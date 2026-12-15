@@ -15,7 +15,7 @@ Sistema visual de la fase 1. La identidad sale del icono de la app:
 | Superficie variante | `#E8EAF6` | `#232B63` | Segmentado, chips neutros |
 | Texto | `#1A1A2E` | `#E8EAF6` | Texto principal |
 | Festivo | `#C62828` | `#EF9A9A` | Número del día festivo |
-| Nota | `#F9A825` | `#F9A825` | Punto de nota |
+| Nota | `#F9A825` | `#F9A825` | Icono de nota (y punto si la nota no tiene texto) |
 
 Formas: celda 12dp, tarjetas 16dp, pastillas 999dp. Separación de la
 rejilla del mes: 4dp, con 14dp de margen lateral.
@@ -41,14 +41,26 @@ con el contorno del mes.
   el tinte.
 - Número del día arriba a la derecha; en rojo si es festivo según el
   centro seleccionado (`HolidayCalendar`).
-- Nota: punto ámbar abajo a la derecha. Alarma: icono pequeño arriba
-  a la izquierda. Ninguno tapa la letra del turno.
-- Dos turnos: celda partida en horizontal, una mitad por turno.
+- Nota (estilo Shifter, pedido por Jefe el 2026-12-15): capa que
+  ocupa casi toda la celda (inset 3dp, esquinas 9dp) con fondo de
+  superficie semitransparente (~55% en claro, ~58% en oscuro), de
+  modo que el tinte y la barra de color del turno se perciben debajo.
+  Dentro, iconito de nota arriba a la izquierda y el texto a 8,5sp,
+  hasta 4 líneas con elipsis, con hueco arriba para iconos/número y
+  abajo para la abreviatura. Número, abreviatura(s) y alarma se
+  dibujan sobre la capa y siguen leyéndose; el punto ámbar solo
+  queda para notas sin texto. Fuera de mes la capa va atenuada.
+- Alarma: icono pequeño arriba a la izquierda (a la derecha del de
+  nota si hay nota).
+- Dos turnos: celda partida en horizontal, una mitad por turno; la
+  capa de nota va sobre la celda partida sin romperla y ambas
+  abreviaturas se redibujan sobre la capa.
 - Rango seleccionado en modo Editar: velo índigo sobre la celda, más
   fuerte en los extremos.
-- Día fuera de mes: fondo atenuado, solo el número, sin turno.
+- Día fuera de mes: fondo atenuado, sin turno; la nota se muestra
+  atenuada si la hay.
 - Accesibilidad: cada celda anuncia fecha, hoy, festivo, turno(s),
-  nota y alarma.
+  el texto de la nota y la alarma.
 
 ## Cabecera y navegación
 

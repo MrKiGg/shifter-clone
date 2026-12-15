@@ -46,6 +46,7 @@ fun ExportSheet(
     isLoading: Boolean,
     statusMessage: String?,
     hasCalendarPermission: Boolean,
+    calendarPermissionNeedsSettings: Boolean = false,
     onSelectCalendar: (Long) -> Unit,
     onRangeChange: (ExportRange) -> Unit,
     onIncludeRestChange: (Boolean) -> Unit,
@@ -123,12 +124,24 @@ fun ExportSheet(
 
             if (!hasCalendarPermission) {
                 Text(
-                    text = "Se necesita permiso para leer y escribir en el calendario.",
+                    text = if (calendarPermissionNeedsSettings) {
+                        "El permiso se denegó y Android ya no muestra el " +
+                            "diálogo. Concédelo en Ajustes > Aplicaciones > " +
+                            "Txandaka > Permisos > Calendario y vuelve aquí."
+                    } else {
+                        "Se necesita permiso para leer y escribir en el calendario."
+                    },
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(onClick = onRequestPermission) {
-                    Text("Conceder permiso")
+                    Text(
+                        if (calendarPermissionNeedsSettings) {
+                            "Abrir Ajustes para concederlo"
+                        } else {
+                            "Conceder permiso"
+                        }
+                    )
                 }
             } else if (calendars.isEmpty()) {
                 Text(

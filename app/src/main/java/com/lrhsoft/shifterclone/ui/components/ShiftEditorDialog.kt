@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,10 +82,17 @@ fun ShiftEditorDialog(
         mutableStateOf(shift?.hourlyRate?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
     }
 
+    var autoAlarm by remember { mutableStateOf(shift?.autoAlarm ?: false) }
+    var alarmHour by remember { mutableStateOf(shift?.alarmHour?.toString() ?: "6") }
+    var alarmMinute by remember { mutableStateOf(shift?.alarmMinute?.toString()?.padStart(2, '0') ?: "30") }
+    var alarmDayBefore by remember { mutableStateOf(shift?.alarmDayBefore ?: false) }
+
     var showBgColorPicker by remember { mutableStateOf(false) }
     var showTextColorPicker by remember { mutableStateOf(false) }
 
-    val isValid = name.isNotBlank() && abbreviation.isNotBlank()
+    val alarmTimeValid = alarmHour.toIntOrNull() in 0..23 && alarmMinute.toIntOrNull() in 0..59
+    val isValid = name.isNotBlank() && abbreviation.isNotBlank() &&
+        (!autoAlarm || isRest || alarmTimeValid)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -182,6 +190,58 @@ fun ShiftEditorDialog(
                     )
                     Text("Es día de descanso / libre")
                 }
+
+                // Alarma automática: al pintar este turno se programa sola.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Alarma automática",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                "Suena al pintar este turno en el calendario",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                            )
+                        }
+                        Switch(
+                            checked = autoAlarm && !isRest,
+                            onCheckedChange = { autoAlarm = it },
+                            enabled = !isRest
+                        )
+                    }
+                    if (autoAlarm && !isRest) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TimeField("H", alarmHour) { alarmHour = it.filter { c -> c.isDigit() }.take(2) }
+                            Text(":")
+                            TimeField("M", alarmMinute) { alarmMinute = it.filter { c -> c.isDigit() }.take(2) }
+                            Checkbox(
+                                checked = alarmDayBefore,
+                                onCheckedChange = { alarmDayBefore = it }
+                            )
+                            Text("Día anterior", fontSize = 14.sp)
+                        }
+                        if (!alarmTimeValid) {
+                            Text(
+                                "Pon una hora válida (0-23 : 00-59)",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -198,7 +258,11 @@ fun ShiftEditorDialog(
                         endHour = endHour.toIntOrNull()?.coerceIn(0, 23),
                         endMinute = endMinute.toIntOrNull()?.coerceIn(0, 59),
                         isRest = isRest,
-                        hourlyRate = if (isRest) null else hourlyRate.toDoubleOrNull()
+                        hourlyRate = if (isRest) null else hourlyRate.toDoubleOrNull(),
+                        autoAlarm = autoAlarm && !isRest,
+                        alarmHour = if (autoAlarm && !isRest) alarmHour.toIntOrNull()?.coerceIn(0, 23) else shift?.alarmHour,
+                        alarmMinute = if (autoAlarm && !isRest) alarmMinute.toIntOrNull()?.coerceIn(0, 59) else shift?.alarmMinute,
+                        alarmDayBefore = alarmDayBefore
                     )
                     onSave(newShift)
                 },

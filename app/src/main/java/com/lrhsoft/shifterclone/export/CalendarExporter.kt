@@ -141,9 +141,9 @@ class CalendarExporter(private val context: Context) {
         shifts: List<Shift>,
         includeRest: Boolean = false
     ): Intent {
-        val ics = buildIcs(from, to, assignments, shifts, includeRest)
+        val ics = IcsBuilder.build(from, to, assignments, shifts, includeRest)
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "shifter_${from}_a_${to}.ics")
+        val file = File(dir, "txandaka_${from}_a_${to}.ics")
         file.writeText(ics)
 
         val uri: Uri = FileProvider.getUriForFile(
@@ -198,60 +198,5 @@ class CalendarExporter(private val context: Context) {
             endDt.atZone(zone).toInstant().toEpochMilli(),
             false
         )
-    }
-
-    private fun buildIcs(
-        from: LocalDate,
-        to: LocalDate,
-        assignments: Map<String, DayAssignment>,
-        shifts: List<Shift>,
-        includeRest: Boolean
-    ): String {
-        val shiftMap = shifts.associateBy { it.id }
-        val fmt = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
-        val sb = StringBuilder()
-        sb.appendLine("BEGIN:VCALENDAR")
-        sb.appendLine("VERSION:2.0")
-        sb.appendLine("PRODID:-//Shifter Clone//ES")
-        sb.appendLine("CALSCALE:GREGORIAN")
-        sb.appendLine("METHOD:PUBLISH")
-
-        var cursor = from
-        while (!cursor.isAfter(to)) {
-            val key = "${cursor.year}-${cursor.monthValue}-${cursor.dayOfMonth}"
-            val ids = assignments[key]?.shiftIds.orEmpty()
-            for (id in ids) {
-                val shift = shiftMap[id] ?: continue
-                if (shift.isRest && !includeRest) continue
-
-                val (startDt, endDt) = icsDateTimes(cursor, shift)
-                sb.appendLine("BEGIN:VEVENT")
-                sb.appendLine("UID:shifter-$key-${shift.id}@shifterclone")
-                sb.appendLine("DTSTAMP:${LocalDateTime.now().format(fmt)}Z")
-                if (shift.startHour == null) {
-                    sb.appendLine("DTSTART;VALUE=DATE:${cursor.format(DateTimeFormatter.BASIC_ISO_DATE)}")
-                    sb.appendLine("DTEND;VALUE=DATE:${cursor.plusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE)}")
-                } else {
-                    sb.appendLine("DTSTART:${startDt.format(fmt)}")
-                    sb.appendLine("DTEND:${endDt.format(fmt)}")
-                }
-                sb.appendLine("SUMMARY:Turno: ${shift.name} (${shift.abbreviation})")
-                sb.appendLine("DESCRIPTION:Exportado desde Shifter Clone")
-                sb.appendLine("END:VEVENT")
-            }
-            cursor = cursor.plusDays(1)
-        }
-        sb.appendLine("END:VCALENDAR")
-        return sb.toString()
-    }
-
-    private fun icsDateTimes(date: LocalDate, shift: Shift): Pair<LocalDateTime, LocalDateTime> {
-        if (shift.startHour == null || shift.endHour == null) {
-            return date.atStartOfDay() to date.plusDays(1).atStartOfDay()
-        }
-        val start = LocalDateTime.of(date.year, date.month, date.dayOfMonth, shift.startHour, shift.startMinute ?: 0)
-        var end = LocalDateTime.of(date.year, date.month, date.dayOfMonth, shift.endHour, shift.endMinute ?: 0)
-        if (!end.isAfter(start)) end = end.plusDays(1)
-        return start to end
     }
 }

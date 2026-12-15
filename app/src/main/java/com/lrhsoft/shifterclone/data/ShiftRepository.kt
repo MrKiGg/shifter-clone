@@ -52,16 +52,8 @@ class ShiftRepository(private val context: Context) {
         }
     }
 
-    val assignmentsFlow: Flow<Map<String, DayAssignment>> = context.dataStore.data.map { prefs ->
-        val json = prefs[assignmentsKey] ?: return@map emptyMap()
-        parseAssignments(json)
-    }
-
-    suspend fun saveAssignments(assignments: Map<String, DayAssignment>) {
-        context.dataStore.edit { prefs ->
-            prefs[assignmentsKey] = assignmentsToJson(assignments)
-        }
-    }
+    // La clave legacy "assignments" solo se lee como migración en
+    // loadAssignmentsByCenter; todo lo demás va por centro.
 
     suspend fun setShiftOnDay(
         year: Int, month: Int, day: Int, shiftId: String?,
@@ -71,6 +63,27 @@ class ShiftRepository(private val context: Context) {
             val byCenter = loadAssignmentsByCenter(prefs).toMutableMap()
             val current = (byCenter[center] ?: emptyMap()).toMutableMap()
             applyShiftToMap(current, year, month, day, shiftId, replace)
+            byCenter[center] = current
+            prefs[assignmentsByCenterKey] = assignmentsByCenterToJson(byCenter)
+        }
+    }
+
+    /**
+     * Pinta un día suelto con la regla de dos turnos (ver DayPaintLogic):
+     * añade el segundo, quita el ya pintado o sustituye el segundo.
+     * La lectura y la escritura van en la misma edición de DataStore.
+     */
+    suspend fun toggleShiftOnDay(
+        year: Int, month: Int, day: Int, shiftId: String,
+        center: String = "Basurto"
+    ) {
+        context.dataStore.edit { prefs ->
+            val byCenter = loadAssignmentsByCenter(prefs).toMutableMap()
+            val current = (byCenter[center] ?: emptyMap()).toMutableMap()
+            val key = DayAssignment.key(year, month, day)
+            val next = DayPaintLogic.togglePaint(current[key]?.shiftIds.orEmpty(), shiftId)
+            if (next.isEmpty()) current.remove(key)
+            else current[key] = DayAssignment(year, month, day, next)
             byCenter[center] = current
             prefs[assignmentsByCenterKey] = assignmentsByCenterToJson(byCenter)
         }
