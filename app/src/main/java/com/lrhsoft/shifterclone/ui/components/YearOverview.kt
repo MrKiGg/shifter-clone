@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
 
 @Composable
 fun YearOverview(
@@ -49,7 +53,7 @@ fun YearOverview(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F5F5))
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scroll)
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
@@ -121,17 +125,23 @@ private fun MiniMonth(
     val weeks = cells.chunked(7)
     val weekDays = listOf("L", "M", "X", "J", "V", "S", "D")
 
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalTxandakaColors.current
+    val dark = extra.darkTheme
+    val today = LocalDate.now()
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surface)
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(2.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Text(
             text = monthName,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
-            color = Color(0xFF212121),
+            color = scheme.primary,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 4.dp),
@@ -145,7 +155,7 @@ private fun MiniMonth(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     fontSize = 9.sp,
-                    color = Color(0xFF757575),
+                    color = scheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -167,17 +177,23 @@ private fun MiniMonth(
                         .orEmpty()
                     val bg = when {
                         date == null -> Color.Transparent
-                        dayShifts.isNotEmpty() -> dayShifts.first().toComposeColor()
-                        else -> Color.White
+                        dayShifts.isNotEmpty() -> shiftTint(dayShifts.first().toComposeColor(), dark)
+                        else -> scheme.surfaceVariant.copy(alpha = 0.45f)
                     }
-                    val borderC = if (date != null) Color(0xFFBDBDBD) else Color.Transparent
+                    val isToday = date == today
+                    val borderC = when {
+                        date == null -> Color.Transparent
+                        isToday -> extra.monthOutline
+                        else -> scheme.outlineVariant.copy(alpha = 0.7f)
+                    }
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
                             .padding(0.5.dp)
-                            .border(0.5.dp, borderC)
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(if (isToday) 1.5.dp else 0.5.dp, borderC, RoundedCornerShape(4.dp))
                             .background(bg),
                         contentAlignment = Alignment.Center
                     ) {
@@ -186,10 +202,10 @@ private fun MiniMonth(
                                 text = date.dayOfMonth.toString(),
                                 fontSize = 8.sp,
                                 color = when {
-                                    dayShifts.isNotEmpty() -> dayShifts.first().toTextComposeColor()
-                                    else -> Color(0xFF424242)
+                                    dayShifts.isNotEmpty() -> shiftOnTint(dayShifts.first().toComposeColor(), dark)
+                                    else -> scheme.onSurfaceVariant
                                 },
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1
                             )
                         }

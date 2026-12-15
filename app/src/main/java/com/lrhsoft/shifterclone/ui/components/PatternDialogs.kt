@@ -26,6 +26,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +52,9 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
 
 typealias PatternDay = String?
 
@@ -68,10 +72,16 @@ fun PatternBuilderDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<PatternDay>) -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalTxandakaColors.current
+    val dark = extra.darkTheme
     var sequence by remember { mutableStateOf(initial.ifEmpty { listOf(null as PatternDay) }) }
     var selectedShiftId by remember { mutableStateOf<String?>(shifts.firstOrNull()?.id) }
 
     AlertDialog(
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = { Text("Constructor de patron", fontWeight = FontWeight.Bold) },
         text = {
@@ -79,27 +89,27 @@ fun PatternBuilderDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Selecciona turno y anade dias a la secuencia.", fontSize = 13.sp, color = Color.Gray)
+                Text("Selecciona turno y anade dias a la secuencia.", fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-                            .background(if (selectedShiftId == null) Color(0xFFBDBDBD) else Color(0xFFE0E0E0))
-                            .border(if (selectedShiftId == null) 2.dp else 0.dp, Color.Black, RoundedCornerShape(8.dp))
+                            .background(if (selectedShiftId == null) scheme.primaryContainer else scheme.surfaceVariant)
+                            .border(if (selectedShiftId == null) 2.5.dp else 1.dp, if (selectedShiftId == null) extra.monthOutline else scheme.outlineVariant, RoundedCornerShape(10.dp))
                             .clickable { selectedShiftId = null },
                         contentAlignment = Alignment.Center
-                    ) { Text("Libre", fontSize = 10.sp) }
+                    ) { Text("Libre", fontSize = 10.sp, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold) }
                     shifts.forEach { shift ->
                         Box(
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-                                .background(shift.toComposeColor())
-                                .border(if (selectedShiftId == shift.id) 2.dp else 0.dp, Color.Black, RoundedCornerShape(8.dp))
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                                .background(shiftTint(shift.toComposeColor(), dark))
+                                .border(if (selectedShiftId == shift.id) 2.5.dp else 1.dp, if (selectedShiftId == shift.id) extra.monthOutline else scheme.outlineVariant, RoundedCornerShape(10.dp))
                                 .clickable { selectedShiftId = shift.id },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(shift.abbreviation, color = shift.toTextComposeColor(), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(shift.abbreviation, color = shiftOnTint(shift.toComposeColor(), dark), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -119,7 +129,8 @@ fun PatternBuilderDialog(
                         val shift = day?.let { id -> shifts.find { it.id == id } }
                         Box(
                             modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-                                .background(shift?.toComposeColor() ?: Color(0xFFE0E0E0))
+                                .background(shift?.let { shiftTint(it.toComposeColor(), dark) } ?: scheme.surfaceVariant)
+                                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp))
                                 .clickable {
                                     val m = sequence.toMutableList()
                                     m[index] = selectedShiftId
@@ -127,7 +138,7 @@ fun PatternBuilderDialog(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(shift?.abbreviation ?: "·", color = shift?.toTextComposeColor() ?: Color.Gray, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(shift?.abbreviation ?: "·", color = shift?.let { shiftOnTint(it.toComposeColor(), dark) } ?: scheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -150,6 +161,7 @@ fun ApplyPatternDialog(
     onDismiss: () -> Unit,
     onApply: (PatternEndMode, Int, LocalDate?) -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     var mode by remember { mutableStateOf(PatternEndMode.END_OF_MONTH) }
     var cycles by remember { mutableStateOf("4") }
     var months by remember { mutableStateOf("1") }
@@ -157,6 +169,9 @@ fun ApplyPatternDialog(
     var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = { Text("Aplicar patron", fontWeight = FontWeight.Bold) },
         text = {
@@ -165,7 +180,7 @@ fun ApplyPatternDialog(
                     "Inicio: ${startDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("es", "ES")))}",
                     fontWeight = FontWeight.Medium
                 )
-                Text("Longitud del patron: $patternLength dias", fontSize = 13.sp, color = Color.Gray)
+                Text("Longitud del patron: $patternLength dias", fontSize = 13.sp, color = scheme.onSurfaceVariant)
 
                 ModeRow(selected = mode == PatternEndMode.END_OF_MONTH, label = "Hasta fin de mes") {
                     mode = PatternEndMode.END_OF_MONTH
@@ -257,19 +272,20 @@ fun PatternPickStartBanner(
     patternLength: Int,
     onCancel: () -> Unit
 ) {
+    val extra = LocalTxandakaColors.current
     Row(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF00897B)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().background(extra.header).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "Patron de $patternLength dia(s). Toca el dia de inicio en el calendario.",
-            color = Color.White,
+            color = extra.onHeader,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)
         )
         IconButton(onClick = onCancel) {
-            Icon(Icons.Default.Close, contentDescription = "Cancelar", tint = Color.White)
+            Icon(Icons.Default.Close, contentDescription = "Cancelar", tint = extra.onHeaderMuted)
         }
     }
 }

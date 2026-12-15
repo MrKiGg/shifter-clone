@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,10 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,14 +56,81 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lrhsoft.shifterclone.model.Shift
+import com.lrhsoft.shifterclone.ui.theme.TxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.readableOn
 import java.util.UUID
 import kotlin.math.roundToInt
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
 
 private val PRESET_COLORS = listOf(
     0xFF4CAF50, 0xFFFF9800, 0xFF3F51B5, 0xFF9E9E9E, 0xFF00BCD4,
     0xFFE91E63, 0xFF9C27B0, 0xFFF44336, 0xFF795548, 0xFF607D8B,
     0xFF8BC34A, 0xFFFFEB3B, 0xFF2196F3, 0xFFFF5722, 0xFF000000, 0xFFFFFFFF
 )
+
+/**
+ * Estado del editor de turno (fase 2 visual). Mismos campos y misma
+ * lógica de guardado que antes; solo cambia la presentación: vista
+ * previa con la celda real del calendario, chips de color con anillo
+ * y selectores de hora Material3.
+ */
+internal class ShiftEditorState(shift: Shift?) {
+    var name by mutableStateOf(shift?.name ?: "")
+    var abbreviation by mutableStateOf(shift?.abbreviation ?: "")
+    var color by mutableLongStateOf(shift?.color ?: 0xFF4CAF50)
+    var textColor by mutableLongStateOf(shift?.textColor ?: 0xFFFFFFFF)
+    var startHour by mutableStateOf(shift?.startHour?.toString() ?: "")
+    var startMinute by mutableStateOf(shift?.startMinute?.toString()?.padStart(2, '0') ?: "")
+    var endHour by mutableStateOf(shift?.endHour?.toString() ?: "")
+    var endMinute by mutableStateOf(shift?.endMinute?.toString()?.padStart(2, '0') ?: "")
+    var isRest by mutableStateOf(shift?.isRest ?: false)
+    var hourlyRate by mutableStateOf(
+        shift?.hourlyRate?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+    )
+    var autoAlarm by mutableStateOf(shift?.autoAlarm ?: false)
+    var alarmHour by mutableStateOf(shift?.alarmHour?.toString() ?: "6")
+    var alarmMinute by mutableStateOf(shift?.alarmMinute?.toString()?.padStart(2, '0') ?: "30")
+    var alarmDayBefore by mutableStateOf(shift?.alarmDayBefore ?: false)
+
+    val alarmTimeValid: Boolean
+        get() = alarmHour.toIntOrNull() in 0..23 && alarmMinute.toIntOrNull() in 0..59
+    val isValid: Boolean
+        get() = name.isNotBlank() && abbreviation.isNotBlank() &&
+            (!autoAlarm || isRest || alarmTimeValid)
+
+    fun toShift(original: Shift?): Shift = Shift(
+        id = original?.id ?: UUID.randomUUID().toString(),
+        name = name.trim(),
+        abbreviation = abbreviation.trim().uppercase(),
+        color = color,
+        textColor = textColor,
+        startHour = startHour.toIntOrNull()?.coerceIn(0, 23),
+        startMinute = startMinute.toIntOrNull()?.coerceIn(0, 59),
+        endHour = endHour.toIntOrNull()?.coerceIn(0, 23),
+        endMinute = endMinute.toIntOrNull()?.coerceIn(0, 59),
+        isRest = isRest,
+        hourlyRate = if (isRest) null else hourlyRate.toDoubleOrNull(),
+        autoAlarm = autoAlarm && !isRest,
+        alarmHour = if (autoAlarm && !isRest) alarmHour.toIntOrNull()?.coerceIn(0, 23) else original?.alarmHour,
+        alarmMinute = if (autoAlarm && !isRest) alarmMinute.toIntOrNull()?.coerceIn(0, 59) else original?.alarmMinute,
+        alarmDayBefore = alarmDayBefore
+    )
+
+    /** Turno tal como se verá pintado en el calendario. */
+    fun previewShift(): Shift = Shift(
+        id = "preview",
+        name = name.ifBlank { "Turno" },
+        abbreviation = abbreviation.ifBlank { "?" },
+        color = color,
+        textColor = textColor,
+        startHour = startHour.toIntOrNull(),
+        startMinute = startMinute.toIntOrNull(),
+        endHour = endHour.toIntOrNull(),
+        endMinute = endMinute.toIntOrNull(),
+        isRest = isRest,
+        autoAlarm = autoAlarm && !isRest
+    )
+}
 
 @Composable
 fun ShiftEditorDialog(
@@ -68,33 +140,12 @@ fun ShiftEditorDialog(
     onDelete: ((Shift) -> Unit)? = null
 ) {
     val isEdit = shift != null
-
-    var name by remember { mutableStateOf(shift?.name ?: "") }
-    var abbreviation by remember { mutableStateOf(shift?.abbreviation ?: "") }
-    var color by remember { mutableLongStateOf(shift?.color ?: 0xFF4CAF50) }
-    var textColor by remember { mutableLongStateOf(shift?.textColor ?: 0xFFFFFFFF) }
-    var startHour by remember { mutableStateOf(shift?.startHour?.toString() ?: "") }
-    var startMinute by remember { mutableStateOf(shift?.startMinute?.toString()?.padStart(2, '0') ?: "") }
-    var endHour by remember { mutableStateOf(shift?.endHour?.toString() ?: "") }
-    var endMinute by remember { mutableStateOf(shift?.endMinute?.toString()?.padStart(2, '0') ?: "") }
-    var isRest by remember { mutableStateOf(shift?.isRest ?: false) }
-    var hourlyRate by remember {
-        mutableStateOf(shift?.hourlyRate?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
-    }
-
-    var autoAlarm by remember { mutableStateOf(shift?.autoAlarm ?: false) }
-    var alarmHour by remember { mutableStateOf(shift?.alarmHour?.toString() ?: "6") }
-    var alarmMinute by remember { mutableStateOf(shift?.alarmMinute?.toString()?.padStart(2, '0') ?: "30") }
-    var alarmDayBefore by remember { mutableStateOf(shift?.alarmDayBefore ?: false) }
-
-    var showBgColorPicker by remember { mutableStateOf(false) }
-    var showTextColorPicker by remember { mutableStateOf(false) }
-
-    val alarmTimeValid = alarmHour.toIntOrNull() in 0..23 && alarmMinute.toIntOrNull() in 0..59
-    val isValid = name.isNotBlank() && abbreviation.isNotBlank() &&
-        (!autoAlarm || isRest || alarmTimeValid)
+    val state = remember { ShiftEditorState(shift) }
 
     AlertDialog(
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -106,167 +157,15 @@ fun ShiftEditorDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(color)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (abbreviation.isNotBlank()) abbreviation else "?",
-                        color = Color(textColor),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = abbreviation,
-                    onValueChange = { if (it.length <= 3) abbreviation = it.uppercase() },
-                    label = { Text("Abreviatura (máx 3)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Color de fondo", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                ColorPickerRow(
-                    colors = PRESET_COLORS,
-                    selected = color,
-                    onSelect = { color = it },
-                    onCustomClick = { showBgColorPicker = true }
-                )
-
-                Text("Color del texto", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                ColorPickerRow(
-                    colors = listOf(0xFFFFFFFF, 0xFF000000, 0xFFFFEB3B, 0xFFE91E63),
-                    selected = textColor,
-                    onSelect = { textColor = it },
-                    onCustomClick = { showTextColorPicker = true }
-                )
-
-                Text("Horario (opcional)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TimeField("H", startHour) { startHour = it.filter { c -> c.isDigit() }.take(2) }
-                    Text(":")
-                    TimeField("M", startMinute) { startMinute = it.filter { c -> c.isDigit() }.take(2) }
-                    Text("→", modifier = Modifier.padding(horizontal = 4.dp))
-                    TimeField("H", endHour) { endHour = it.filter { c -> c.isDigit() }.take(2) }
-                    Text(":")
-                    TimeField("M", endMinute) { endMinute = it.filter { c -> c.isDigit() }.take(2) }
-                }
-
-                OutlinedTextField(
-                    value = hourlyRate,
-                    onValueChange = {
-                        hourlyRate = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
-                            .replace(',', '.')
-                    },
-                    label = { Text("Tarifa €/hora (opcional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isRest
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = isRest,
-                        onCheckedChange = { isRest = it }
-                    )
-                    Text("Es día de descanso / libre")
-                }
-
-                // Alarma automática: al pintar este turno se programa sola.
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Alarma automática",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                "Suena al pintar este turno en el calendario",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                            )
-                        }
-                        Switch(
-                            checked = autoAlarm && !isRest,
-                            onCheckedChange = { autoAlarm = it },
-                            enabled = !isRest
-                        )
-                    }
-                    if (autoAlarm && !isRest) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TimeField("H", alarmHour) { alarmHour = it.filter { c -> c.isDigit() }.take(2) }
-                            Text(":")
-                            TimeField("M", alarmMinute) { alarmMinute = it.filter { c -> c.isDigit() }.take(2) }
-                            Checkbox(
-                                checked = alarmDayBefore,
-                                onCheckedChange = { alarmDayBefore = it }
-                            )
-                            Text("Día anterior", fontSize = 14.sp)
-                        }
-                        if (!alarmTimeValid) {
-                            Text(
-                                "Pon una hora válida (0-23 : 00-59)",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
+                ShiftEditorForm(state = state)
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    val newShift = Shift(
-                        id = shift?.id ?: UUID.randomUUID().toString(),
-                        name = name.trim(),
-                        abbreviation = abbreviation.trim().uppercase(),
-                        color = color,
-                        textColor = textColor,
-                        startHour = startHour.toIntOrNull()?.coerceIn(0, 23),
-                        startMinute = startMinute.toIntOrNull()?.coerceIn(0, 59),
-                        endHour = endHour.toIntOrNull()?.coerceIn(0, 23),
-                        endMinute = endMinute.toIntOrNull()?.coerceIn(0, 59),
-                        isRest = isRest,
-                        hourlyRate = if (isRest) null else hourlyRate.toDoubleOrNull(),
-                        autoAlarm = autoAlarm && !isRest,
-                        alarmHour = if (autoAlarm && !isRest) alarmHour.toIntOrNull()?.coerceIn(0, 23) else shift?.alarmHour,
-                        alarmMinute = if (autoAlarm && !isRest) alarmMinute.toIntOrNull()?.coerceIn(0, 59) else shift?.alarmMinute,
-                        alarmDayBefore = alarmDayBefore
-                    )
-                    onSave(newShift)
-                },
-                enabled = isValid
+                onClick = { onSave(state.toShift(shift)) },
+                enabled = state.isValid
             ) {
                 Text(if (isEdit) "Guardar" else "Crear")
             }
@@ -290,14 +189,181 @@ fun ShiftEditorDialog(
             }
         }
     )
+}
+
+/** Formulario del editor, reutilizable en las capturas de CI. */
+@Composable
+internal fun ShiftEditorForm(state: ShiftEditorState) {
+    val scheme = MaterialTheme.colorScheme
+    var showBgColorPicker by remember { mutableStateOf(false) }
+    var showTextColorPicker by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ShiftPreview(state = state)
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            OutlinedTextField(
+                value = state.name,
+                onValueChange = { state.name = it },
+                label = { Text("Nombre") },
+                singleLine = true,
+                modifier = Modifier.weight(1.6f)
+            )
+            OutlinedTextField(
+                value = state.abbreviation,
+                onValueChange = { if (it.length <= 3) state.abbreviation = it.uppercase() },
+                label = { Text("Abrev. (máx 3)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Text("Color del turno", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = scheme.primary)
+        ColorPickerRow(
+            colors = PRESET_COLORS,
+            selected = state.color,
+            onSelect = { state.color = it },
+            onCustomClick = { showBgColorPicker = true }
+        )
+
+        Text("Color del texto", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = scheme.primary)
+        ColorPickerRow(
+            colors = listOf(0xFFFFFFFF, 0xFF000000, 0xFFFFEB3B, 0xFFE91E63),
+            selected = state.textColor,
+            onSelect = { state.textColor = it },
+            onCustomClick = { showTextColorPicker = true }
+        )
+
+        Text("Horario (opcional)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = scheme.primary)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TxandakaTimeField(
+                label = "Inicio",
+                hour = state.startHour,
+                minute = state.startMinute,
+                onTimeChange = { h, m -> state.startHour = h; state.startMinute = m },
+                modifier = Modifier.weight(1f),
+                allowClear = true
+            )
+            Text(
+                "→",
+                fontWeight = FontWeight.Bold,
+                color = scheme.primary,
+                modifier = Modifier.padding(top = 18.dp)
+            )
+            TxandakaTimeField(
+                label = "Fin",
+                hour = state.endHour,
+                minute = state.endMinute,
+                onTimeChange = { h, m -> state.endHour = h; state.endMinute = m },
+                modifier = Modifier.weight(1f),
+                allowClear = true
+            )
+        }
+
+        OutlinedTextField(
+            value = state.hourlyRate,
+            onValueChange = {
+                state.hourlyRate = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
+                    .replace(',', '.')
+            },
+            label = { Text("Tarifa €/hora (opcional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isRest
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(scheme.surfaceVariant.copy(alpha = 0.55f))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Checkbox(
+                checked = state.isRest,
+                onCheckedChange = { state.isRest = it }
+            )
+            Text("Es día de descanso / libre")
+        }
+
+        // Alarma automática: al pintar este turno se programa sola.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(scheme.primaryContainer.copy(alpha = 0.7f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Alarma automática",
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onPrimaryContainer
+                    )
+                    Text(
+                        "Suena al pintar este turno en el calendario",
+                        fontSize = 12.sp,
+                        color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    )
+                }
+                Switch(
+                    checked = state.autoAlarm && !state.isRest,
+                    onCheckedChange = { state.autoAlarm = it },
+                    enabled = !state.isRest
+                )
+            }
+            if (state.autoAlarm && !state.isRest) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TxandakaTimeField(
+                        label = "Hora de la alarma",
+                        hour = state.alarmHour,
+                        minute = state.alarmMinute,
+                        onTimeChange = { h, m -> state.alarmHour = h; state.alarmMinute = m },
+                        modifier = Modifier.width(150.dp)
+                    )
+                    Checkbox(
+                        checked = state.alarmDayBefore,
+                        onCheckedChange = { state.alarmDayBefore = it }
+                    )
+                    Text(
+                        "Día anterior",
+                        fontSize = 14.sp,
+                        color = scheme.onPrimaryContainer
+                    )
+                }
+                if (!state.alarmTimeValid) {
+                    Text(
+                        "Pon una hora válida (0-23 : 00-59)",
+                        fontSize = 12.sp,
+                        color = scheme.error
+                    )
+                }
+            }
+        }
+    }
 
     if (showBgColorPicker) {
         RgbColorPickerDialog(
-            initialColor = color,
-            title = "Color de fondo",
+            initialColor = state.color,
+            title = "Color del turno",
             onDismiss = { showBgColorPicker = false },
             onConfirm = {
-                color = it
+                state.color = it
                 showBgColorPicker = false
             }
         )
@@ -305,32 +371,88 @@ fun ShiftEditorDialog(
 
     if (showTextColorPicker) {
         RgbColorPickerDialog(
-            initialColor = textColor,
+            initialColor = state.textColor,
             title = "Color del texto",
             onDismiss = { showTextColorPicker = false },
             onConfirm = {
-                textColor = it
+                state.textColor = it
                 showTextColorPicker = false
             }
         )
     }
 }
 
+/**
+ * Vista previa en vivo: la celda real del calendario (tinte, barra,
+ * abreviatura, anillo de hoy y alarma) con los valores del formulario.
+ */
 @Composable
-private fun TimeField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        modifier = Modifier.width(64.dp)
-    )
+private fun ShiftPreview(state: ShiftEditorState) {
+    val scheme = MaterialTheme.colorScheme
+    val preview = state.previewShift()
+    val schedule = if (preview.startHour != null && preview.endHour != null) {
+        val sm = (preview.startMinute ?: 0).toString().padStart(2, '0')
+        val em = (preview.endMinute ?: 0).toString().padStart(2, '0')
+        "${preview.startHour}:$sm–${preview.endHour}:$em"
+    } else {
+        "Sin horario"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surfaceVariant.copy(alpha = 0.5f))
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(modifier = Modifier.size(84.dp)) {
+            CalendarDayCell(
+                dayNumber = 14,
+                isToday = true,
+                isCurrentMonth = true,
+                hasAlarm = state.autoAlarm && !state.isRest,
+                shifts = listOf(preview),
+                onClick = {}
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = state.name.ifBlank { "Nuevo turno" },
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface
+            )
+            Text(
+                text = schedule,
+                fontSize = 14.sp,
+                color = scheme.onSurfaceVariant
+            )
+            Text(
+                text = when {
+                    state.isRest -> "Día de descanso / libre"
+                    state.autoAlarm -> {
+                        val m = state.alarmMinute.padStart(2, '0')
+                        "Alarma ${state.alarmHour}:$m" +
+                            if (state.alarmDayBefore) " (día anterior)" else ""
+                    }
+                    else -> "Sin alarma automática"
+                },
+                fontSize = 13.sp,
+                color = scheme.primary,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "Así se verá en el calendario",
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorPickerRow(
     colors: List<Long>,
@@ -338,25 +460,38 @@ private fun ColorPickerRow(
     onSelect: (Long) -> Unit,
     onCustomClick: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalTxandakaColors.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             colors.forEach { c ->
                 val isSelected = c == selected
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(Color(c))
                         .border(
                             width = if (isSelected) 3.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.4f),
+                            color = if (isSelected) extra.monthOutline else scheme.outlineVariant,
                             shape = CircleShape
                         )
-                        .clickable { onSelect(c) }
-                )
+                        .clickable { onSelect(c) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = "Seleccionado",
+                            tint = readableOn(Color(c)),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
         Row(
@@ -368,7 +503,7 @@ private fun ColorPickerRow(
                     .size(32.dp)
                     .clip(CircleShape)
                     .background(Color(selected))
-                    .border(2.dp, Color.Black, CircleShape)
+                    .border(2.dp, extra.monthOutline, CircleShape)
             )
             OutlinedButton(onClick = onCustomClick) {
                 Text("Personalizado…")
@@ -376,7 +511,7 @@ private fun ColorPickerRow(
             Text(
                 text = "#${selected.toString(16).uppercase().padStart(8, '0').takeLast(6)}",
                 fontSize = 12.sp,
-                color = Color.Gray
+                color = scheme.onSurfaceVariant
             )
         }
     }
@@ -404,6 +539,9 @@ fun RgbColorPickerDialog(
     val b = (current.blue * 255).roundToInt()
 
     AlertDialog(
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
@@ -415,14 +553,14 @@ fun RgbColorPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(current)
-                        .border(1.dp, Color.Gray.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "#${argb.toString(16).uppercase().padStart(8, '0').takeLast(6)}  ·  RGB($r, $g, $b)",
-                        color = if (value > 0.55f && saturation < 0.5f) Color.Black else Color.White,
+                        color = readableOn(current),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
@@ -452,20 +590,20 @@ fun RgbColorPickerDialog(
                     valueRange = 0f..1f,
                     colors = SliderDefaults.colors(
                         thumbColor = current,
-                        activeTrackColor = Color.Gray
+                        activeTrackColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
 
                 Text("RGB", fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                RgbSlider("R", r, Color.Red) { nr ->
+                RgbSlider("R", r, MaterialTheme.colorScheme.error) { nr ->
                     val (nh, ns, nv) = rgbToHsv(nr / 255f, g / 255f, b / 255f)
                     hue = nh; saturation = ns; value = nv
                 }
-                RgbSlider("G", g, Color(0xFF4CAF50)) { ng ->
+                RgbSlider("G", g, LocalTxandakaColors.current.positive) { ng ->
                     val (nh, ns, nv) = rgbToHsv(r / 255f, ng / 255f, b / 255f)
                     hue = nh; saturation = ns; value = nv
                 }
-                RgbSlider("B", b, Color(0xFF2196F3)) { nb ->
+                RgbSlider("B", b, MaterialTheme.colorScheme.primary) { nb ->
                     val (nh, ns, nv) = rgbToHsv(r / 255f, g / 255f, nb / 255f)
                     hue = nh; saturation = ns; value = nv
                 }
@@ -553,7 +691,7 @@ private fun HueBar(
                 center = Offset(x, size.height / 2f)
             )
             drawCircle(
-                color = Color.Black,
+                color = TxandakaColors.Indigo,
                 radius = 10.dp.toPx(),
                 center = Offset(x, size.height / 2f),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())

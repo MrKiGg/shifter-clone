@@ -7,15 +7,18 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lrhsoft.shifterclone.model.Shift
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -26,14 +29,16 @@ fun ShiftChip(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(999.dp)
+    val extra = LocalTxandakaColors.current
+    val dark = extra.darkTheme
     Box(
         modifier = modifier
             .clip(shape)
-            .background(shift.toComposeColor())
+            .background(shiftTint(shift.toComposeColor(), dark))
             .border(
-                width = if (isSelected) 3.dp else 0.dp,
-                color = if (isSelected) Color.Black else Color.Transparent,
+                width = if (isSelected) 2.5.dp else 1.dp,
+                color = if (isSelected) extra.monthOutline else MaterialTheme.colorScheme.outlineVariant,
                 shape = shape
             )
             .combinedClickable(
@@ -44,7 +49,7 @@ fun ShiftChip(
     ) {
         Text(
             text = "${shift.abbreviation} · ${shift.name}",
-            color = shift.toTextComposeColor(),
+            color = shiftOnTint(shift.toComposeColor(), dark),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold
         )

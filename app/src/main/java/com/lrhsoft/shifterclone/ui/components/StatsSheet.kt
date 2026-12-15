@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +52,10 @@ import com.lrhsoft.shifterclone.model.StatsSummary
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
+import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
 
 enum class StatsPeriod { MONTH, YEAR, RIGHTS, COMPUTE }
 
@@ -71,6 +77,41 @@ fun StatsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    TxandakaModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        StatsContent(
+            summary = summary,
+            period = period,
+            yearMonth = yearMonth,
+            payroll = payroll,
+            laborRights = laborRights,
+            assignments = assignments,
+            shifts = shifts,
+            selectedCenter = selectedCenter,
+            onPeriodChange = onPeriodChange,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+/** Contenido de estadísticas, reutilizable en las capturas de CI. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StatsContent(
+    summary: StatsSummary,
+    period: StatsPeriod,
+    yearMonth: YearMonth,
+    payroll: PayrollEstimate? = null,
+    laborRights: LaborRightsCalculator.RightsSummary? = null,
+    assignments: Map<String, DayAssignment> = emptyMap(),
+    shifts: List<Shift> = emptyList(),
+    selectedCenter: String? = null,
+    onPeriodChange: (StatsPeriod) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onDismiss: () -> Unit = {}
+) {
     val title = when (period) {
         StatsPeriod.MONTH -> {
             val name = yearMonth.month
@@ -82,15 +123,17 @@ fun StatsSheet(
         StatsPeriod.RIGHTS -> "Derechos laborales"
         StatsPeriod.COMPUTE -> "Computo horario"
     }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-        ) {
-            Text("Estadisticas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+            TxandakaSheetHeader(
+                title = "Estadisticas",
+                subtitle = title,
+                onClose = onDismiss
+            )
             Spacer(Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,7 +178,6 @@ fun StatsSheet(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-        }
     }
 }
 
@@ -182,7 +224,7 @@ private fun MonthYearStatsBody(
             label = "Ingresos (tarifa turnos)",
             value = String.format(Locale.US, "%.2f EUR", summary.totalEarnings),
             modifier = Modifier.fillMaxWidth(),
-            accent = Color(0xFF2E7D32)
+            accent = LocalTxandakaColors.current.positive
         )
     }
 
@@ -191,54 +233,84 @@ private fun MonthYearStatsBody(
     Spacer(Modifier.height(8.dp))
 
     if (summary.byShift.isNotEmpty()) {
+        val maxCount = summary.byShift.maxOf { it.count }.coerceAtLeast(1)
+        val dark = LocalTxandakaColors.current.darkTheme
         summary.byShift.forEach { item ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(shiftTint(Color(item.shift.color), dark))
+                            .border(
+                                1.dp,
+                                shiftBarColor(Color(item.shift.color), dark),
+                                RoundedCornerShape(10.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = item.shift.abbreviation,
+                            color = shiftOnTint(Color(item.shift.color), dark),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.shift.name, fontWeight = FontWeight.SemiBold)
+                        val hoursText = if (item.totalHours > 0) {
+                            val h = item.totalHours.toInt()
+                            val m = ((item.totalHours - h) * 60).toInt()
+                            if (m == 0) "${h}h" else "${h}h ${m}m"
+                        } else "-"
+                        Text(
+                            text = "${item.count} dias · $hoursText",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (item.totalEarnings > 0) {
+                        Text(
+                            text = String.format(Locale.US, "%.2f EUR", item.totalEarnings),
+                            fontWeight = FontWeight.Bold,
+                            color = LocalTxandakaColors.current.positive
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                // Barra proporcional a los días de este turno.
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(item.shift.color)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Text(
-                        text = item.shift.abbreviation,
-                        color = Color(item.shift.textColor),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(item.shift.name, fontWeight = FontWeight.Medium)
-                    val hoursText = if (item.totalHours > 0) {
-                        val h = item.totalHours.toInt()
-                        val m = ((item.totalHours - h) * 60).toInt()
-                        if (m == 0) "${h}h" else "${h}h ${m}m"
-                    } else "-"
-                    Text(
-                        text = "${item.count} dias · $hoursText",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
-                if (item.totalEarnings > 0) {
-                    Text(
-                        text = String.format(Locale.US, "%.2f EUR", item.totalEarnings),
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF2E7D32)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(item.count.toFloat() / maxCount)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(shiftBarColor(Color(item.shift.color), dark))
                     )
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
         }
     } else {
         Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = "No hay turnos en este periodo.\nPinta algunos dias y vuelve aqui.",
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 20.sp
         )
     }
@@ -247,7 +319,7 @@ private fun MonthYearStatsBody(
     Text(
         text = "Las horas se calculan con el horario de cada turno. Configura la tarifa EUR/h al editar un turno.",
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
     if (payroll != null && period == StatsPeriod.MONTH) {
@@ -262,7 +334,7 @@ private fun MonthYearStatsBody(
         Text(
             text = "Fijos prorrateados por dias trabajados (${payroll.workDays} / dias del mes). Variables segun turnos pintados.",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
         Row(
@@ -278,7 +350,7 @@ private fun MonthYearStatsBody(
                 label = "Variables",
                 value = String.format(Locale.US, "%.2f EUR", payroll.variableFromShifts),
                 modifier = Modifier.weight(1f),
-                accent = Color(0xFF1565C0)
+                accent = MaterialTheme.colorScheme.primary
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -286,13 +358,13 @@ private fun MonthYearStatsBody(
             label = "Total estimado",
             value = String.format(Locale.US, "%.2f EUR", payroll.totalEstimated),
             modifier = Modifier.fillMaxWidth(),
-            accent = Color(0xFF2E7D32)
+            accent = LocalTxandakaColors.current.positive
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Noches: ${payroll.nights} · Fest. dia: ${payroll.festivoDays} · Fest. noche: ${payroll.festivoNights}",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
         Text("Desglose", fontWeight = FontWeight.SemiBold)
@@ -305,7 +377,7 @@ private fun MonthYearStatsBody(
         Text(
             text = "No incluye IRPF, Seguridad Social ni actualizaciones posteriores a 2019.",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)
         )
     }
@@ -318,7 +390,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
         "Osakidetza · vacaciones, AP y balance de jornada",
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(12.dp))
     HorizontalDivider()
@@ -328,7 +400,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
         Text(
             text = "No hay contratos. Abre Contratos (icono maletin arriba) y anade el periodo de alta para ver vacaciones, AP y balance de jornada.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 18.sp
         )
         return
@@ -337,7 +409,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
     Text(
         text = laborRights.vacationLiquidationNote,
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(10.dp))
 
@@ -351,7 +423,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
             label = "Generados",
             value = "${laborRights.vacationDaysGenerated} d",
             modifier = Modifier.weight(1f),
-            accent = Color(0xFF00838F)
+            accent = MaterialTheme.colorScheme.secondary
         )
         StatCard(
             label = if (laborRights.vacationCanEnjoy) "Disfrute" else "Liquidacion",
@@ -370,7 +442,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
     Text(
         text = "6 dias = 45 h/ano · ~7,5 h/2 meses · si hay ≥1 dia sin contrato se reinicia a 0",
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(6.dp))
     Row(
@@ -381,7 +453,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
             label = "Generadas",
             value = "${laborRights.apHoursGenerated} h",
             modifier = Modifier.weight(1f),
-            accent = Color(0xFF5E35B1)
+            accent = MaterialTheme.colorScheme.primary
         )
         StatCard(
             label = "Equiv. dias",
@@ -400,7 +472,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
     Text(
         text = "Factor noche x${laborRights.nightFactor} · teorica con vac ${laborRights.theoreticalHoursWithVac} h",
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(6.dp))
     Row(
@@ -421,8 +493,8 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
             },
             modifier = Modifier.weight(1f),
             accent = when {
-                laborRights.balanceWithVac > 0.5 -> Color(0xFF2E7D32)
-                laborRights.balanceWithVac < -0.5 -> Color(0xFFC62828)
+                laborRights.balanceWithVac > 0.5 -> LocalTxandakaColors.current.positive
+                laborRights.balanceWithVac < -0.5 -> MaterialTheme.colorScheme.error
                 else -> MaterialTheme.colorScheme.onSurface
             }
         )
@@ -432,7 +504,7 @@ private fun RightsStatsBody(laborRights: LaborRightsCalculator.RightsSummary?) {
         Text(
             text = "· $note",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -478,7 +550,7 @@ private fun ComputeHourlySection(
     Text(
         "Por defecto lee los turnos del calendario del centro activo (abreviatura del turno). Opcional: pegar cartelera anual.",
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(12.dp))
 
@@ -542,7 +614,7 @@ private fun ComputeHourlySection(
         Text(
             "Formato: una fila por mes, primera columna el nombre del mes y luego los codigos de cada dia.",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 
@@ -554,7 +626,7 @@ private fun ComputeHourlySection(
         Text(
             "No hay turnos en el calendario de este ano (ni cartelera pegada).\nPinta turnos en el calendario o pega la cartelera anual tipo Excel.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 18.sp
         )
         return
@@ -568,7 +640,7 @@ private fun ComputeHourlySection(
             label = "Horas reales",
             value = String.format(Locale.US, "%.2f", result.workedHours),
             modifier = Modifier.weight(1f),
-            accent = Color(0xFF1565C0)
+            accent = MaterialTheme.colorScheme.primary
         )
         StatCard(
             label = "Obligatorias",
@@ -580,8 +652,8 @@ private fun ComputeHourlySection(
             value = String.format(Locale.US, "%+.2f", result.difference),
             modifier = Modifier.weight(1f),
             accent = when {
-                result.difference > 0.5 -> Color(0xFF2E7D32)
-                result.difference < -0.5 -> Color(0xFFC62828)
+                result.difference > 0.5 -> LocalTxandakaColors.current.positive
+                result.difference < -0.5 -> MaterialTheme.colorScheme.error
                 else -> MaterialTheme.colorScheme.onSurface
             }
         )
@@ -592,8 +664,8 @@ private fun ComputeHourlySection(
         value = result.situation,
         modifier = Modifier.fillMaxWidth(),
         accent = when {
-            result.difference > 0.5 -> Color(0xFF2E7D32)
-            result.difference < -0.5 -> Color(0xFFC62828)
+            result.difference > 0.5 -> LocalTxandakaColors.current.positive
+            result.difference < -0.5 -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         }
     )
@@ -606,7 +678,7 @@ private fun ComputeHourlySection(
             label = "Vac. restantes",
             value = String.format(Locale.US, "%.1f d", result.vacationRemaining),
             modifier = Modifier.weight(1f),
-            accent = Color(0xFF00838F)
+            accent = MaterialTheme.colorScheme.secondary
         )
         StatCard(
             label = "Vac. usadas",
@@ -617,13 +689,14 @@ private fun ComputeHourlySection(
             label = "Horas AP",
             value = String.format(Locale.US, "%.0f", result.apHours),
             modifier = Modifier.weight(1f),
-            accent = Color(0xFF5E35B1)
+            accent = MaterialTheme.colorScheme.primary
         )
     }
 
     Spacer(Modifier.height(16.dp))
     Text("Desglose por codigo", fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
+    val maxCodeHours = result.byCode.maxOfOrNull { it.totalHours }?.coerceAtLeast(0.01) ?: 1.0
     result.byCode.filter { it.count > 0 }.forEach { row ->
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -633,14 +706,14 @@ private fun ComputeHourlySection(
                 row.code,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.width(48.dp),
-                color = Color(0xFF1565C0)
+                color = MaterialTheme.colorScheme.primary
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(row.description, fontSize = 13.sp)
                 Text(
                     "${row.count} × ${row.unitHours} h",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
@@ -648,20 +721,35 @@ private fun ComputeHourlySection(
                 fontWeight = FontWeight.SemiBold
             )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 48.dp, bottom = 6.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((row.totalHours / maxCodeHours).toFloat().coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
     }
 
     Spacer(Modifier.height(10.dp))
     Text(
         "Fuente: ${result.sourceLabel} · ${result.daysCounted} dias · Ano ${result.year}",
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     result.notes.forEach { note ->
         Text(
             "· $note",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -671,20 +759,36 @@ private fun StatCard(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    accent: Color = MaterialTheme.colorScheme.onSurface
+    accent: Color = MaterialTheme.colorScheme.primary
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = accent)
+        Box(
+            modifier = Modifier
+                .width(28.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(accent)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = value,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2
         )
     }
 }

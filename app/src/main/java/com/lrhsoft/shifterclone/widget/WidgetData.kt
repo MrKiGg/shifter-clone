@@ -3,6 +3,7 @@ package com.lrhsoft.shifterclone.widget
 import android.content.Context
 import com.lrhsoft.shifterclone.data.ShiftRepository
 import com.lrhsoft.shifterclone.model.DayAssignment
+import com.lrhsoft.shifterclone.model.DayNote
 import com.lrhsoft.shifterclone.model.Shift
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
@@ -12,7 +13,9 @@ import java.time.temporal.TemporalAdjusters
 
 data class WidgetSnapshot(
     val shifts: List<Shift>,
-    val assignments: Map<String, DayAssignment>
+    val assignments: Map<String, DayAssignment>,
+    val notes: Map<String, DayNote> = emptyMap(),
+    val center: String = ""
 ) {
     private val shiftMap by lazy { shifts.associateBy { it.id } }
 
@@ -29,6 +32,24 @@ data class WidgetSnapshot(
 
     fun colorFor(date: LocalDate): Long? =
         shiftsFor(date).firstOrNull()?.color
+
+    fun noteFor(date: LocalDate): DayNote? =
+        notes["${date.year}-${date.monthValue}-${date.dayOfMonth}"]
+            ?.takeIf { it.hasText || it.hasAlarm }
+
+    /**
+     * Próximo día con turno de trabajo (no descanso) en los
+     * próximos 14 días, para el widget de hoy. Solo lectura de los
+     * datos ya cargados por centro.
+     */
+    fun nextWorkShift(from: LocalDate): Pair<LocalDate, Shift>? {
+        for (offset in 1..14) {
+            val date = from.plusDays(offset.toLong())
+            val shift = shiftsFor(date).firstOrNull { !it.isRest }
+            if (shift != null) return date to shift
+        }
+        return null
+    }
 }
 
 object WidgetDataLoader {
@@ -39,7 +60,8 @@ object WidgetDataLoader {
         // legacy "assignments" ya no se escribe y dejaba los widgets viejos.
         val center = repo.selectedCenterFlow.first()
         val assignments = repo.assignmentsByCenterFlow.first()[center] ?: emptyMap()
-        return WidgetSnapshot(shifts, assignments)
+        val notes = repo.notesFlow.first()
+        return WidgetSnapshot(shifts, assignments, notes, center)
     }
 }
 

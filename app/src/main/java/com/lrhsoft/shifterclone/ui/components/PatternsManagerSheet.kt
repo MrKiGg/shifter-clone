@@ -57,6 +57,10 @@ import androidx.compose.ui.unit.sp
 import com.lrhsoft.shifterclone.model.SavedPattern
 import com.lrhsoft.shifterclone.model.Shift
 import java.util.UUID
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
+import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,18 +99,14 @@ fun PatternsManagerSheet(
         return
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    TxandakaModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 16.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Patrones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Cerrar") }
-            }
-            Text(
-                "Crea secuencias de turnos y aplicalas desde una fecha del calendario.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            TxandakaSheetHeader(
+                title = "Patrones",
+                subtitle = "Crea secuencias de turnos y aplicalas desde una fecha del calendario.",
+                onClose = onDismiss
             )
             Spacer(Modifier.height(12.dp))
             Button(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) {
@@ -149,15 +149,24 @@ private fun PatternListItem(
     onDelete: () -> Unit,
     onApply: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = LocalTxandakaColors.current.darkTheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surface)
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(pattern.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 Text("${pattern.length} dia${if (pattern.length == 1) "" else "s"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Editar", tint = Color(0xFF1565C0)) }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = Color(0xFFC62828)) }
-            IconButton(onClick = onApply) { Icon(Icons.Default.PlayArrow, contentDescription = "Aplicar", tint = Color(0xFF2E7D32)) }
+            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Editar", tint = scheme.primary) }
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = scheme.error) }
+            IconButton(onClick = onApply) { Icon(Icons.Default.PlayArrow, contentDescription = "Aplicar", tint = LocalTxandakaColors.current.positive) }
         }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp),
@@ -166,10 +175,11 @@ private fun PatternListItem(
             pattern.sequence.forEach { id ->
                 val shift = id?.let { sid -> shifts.find { it.id == sid } }
                 Box(
-                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(shift?.toComposeColor() ?: Color(0xFFE0E0E0)),
+                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(shift?.let { shiftTint(it.toComposeColor(), dark) } ?: scheme.surfaceVariant)
+                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(shift?.abbreviation ?: "·", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = shift?.toTextComposeColor() ?: Color.Gray)
+                    Text(shift?.abbreviation ?: "·", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = shift?.let { shiftOnTint(it.toComposeColor(), dark) } ?: scheme.onSurfaceVariant)
                 }
             }
         }
@@ -187,6 +197,9 @@ fun PatternEditorSheet(
     onApply: (SavedPattern) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalTxandakaColors.current
+    val dark = extra.darkTheme
     val initialLen = initial?.length?.coerceIn(1, 31) ?: 7
     var dayCount by remember { mutableIntStateOf(initialLen) }
     var cells by remember {
@@ -213,12 +226,12 @@ fun PatternEditorSheet(
             sequence = cells.toList()
         )
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    TxandakaModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.95f).padding(horizontal = 12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (initial != null) "Editar patron" else "Nuevo patron", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Cerrar") }
-            }
+            TxandakaSheetHeader(
+                title = if (initial != null) "Editar patron" else "Nuevo patron",
+                onClose = onDismiss
+            )
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Dias del patron:", fontWeight = FontWeight.Medium)
                 OutlinedButton(onClick = { if (dayCount > 1) resize(dayCount - 1) }) { Text("-") }
@@ -244,8 +257,8 @@ fun PatternEditorSheet(
                                         .weight(1f)
                                         .aspectRatio(1f)
                                         .padding(2.dp)
-                                        .border(1.dp, Color(0xFFBDBDBD), RoundedCornerShape(6.dp))
-                                        .background(shift?.toComposeColor() ?: Color.White, RoundedCornerShape(6.dp))
+                                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp))
+                                        .background(shift?.let { shiftTint(it.toComposeColor(), dark) } ?: scheme.surface, RoundedCornerShape(8.dp))
                                         .clickable {
                                             val next = cells.toMutableList()
                                             next[index] = if (isEraser) null else selectedShiftId
@@ -254,9 +267,9 @@ fun PatternEditorSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("${index + 1}", fontSize = 11.sp, color = if (shift != null) shift.toTextComposeColor().copy(alpha = 0.7f) else Color.Gray)
+                                        Text("${index + 1}", fontSize = 11.sp, color = if (shift != null) shiftOnTint(shift.toComposeColor(), dark).copy(alpha = 0.75f) else scheme.onSurfaceVariant)
                                         if (shift != null) {
-                                            Text(shift.abbreviation, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = shift.toTextComposeColor())
+                                            Text(shift.abbreviation, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = shiftOnTint(shift.toComposeColor(), dark))
                                         }
                                     }
                                 }
@@ -269,25 +282,25 @@ fun PatternEditorSheet(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color(0xFFECEFF1)).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceVariant.copy(alpha = 0.65f)).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (isEraser) Color(0xFFD32F2F) else Color(0xFFB0BEC5))
-                        .border(if (isEraser) 2.dp else 0.dp, Color.Black, RoundedCornerShape(20.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (isEraser) scheme.error else scheme.surface)
+                        .border(if (isEraser) 2.5.dp else 1.dp, if (isEraser) scheme.error else scheme.outlineVariant, RoundedCornerShape(20.dp))
                         .clickable { isEraser = true; selectedShiftId = null }
                         .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) { Text("Borrar", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Borrar", color = if (isEraser) scheme.onError else scheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 shifts.forEach { shift ->
                     val selected = !isEraser && shift.id == selectedShiftId
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(shift.toComposeColor())
-                            .border(if (selected) 2.dp else 0.dp, Color.Black, RoundedCornerShape(20.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(shiftTint(shift.toComposeColor(), dark))
+                            .border(if (selected) 2.5.dp else 1.dp, if (selected) extra.monthOutline else scheme.outlineVariant, RoundedCornerShape(20.dp))
                             .clickable { isEraser = false; selectedShiftId = shift.id }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text("${shift.abbreviation} · ${shift.name}", color = shift.toTextComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${shift.abbreviation} · ${shift.name}", color = shiftOnTint(shift.toComposeColor(), dark), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -310,6 +323,9 @@ fun PatternEditorSheet(
 
     if (showNameDialog) {
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { showNameDialog = false },
             title = { Text("Nombre del patron") },
             text = {

@@ -70,3 +70,59 @@ Hoy). Título grande del mes/año/resumen con flechas y subtítulo con el
 turno de hoy. Segmentado en pastilla Mes/Año/Resumen, paleta de pintar
 con chips en tinte y seleccionado con anillo índigo y check, y barra
 inferior Pintar/Editar/Patrón/Turnos con el activo en índigo.
+
+## Fase 2 visual: hojas, editor y widgets
+
+Toda la app habla el mismo lenguaje índigo/menta en claro y oscuro;
+no quedan colores hardcodeados fuera de los tokens (salvo la ruleta
+de matiz del selector de color personalizado y los colores que el
+usuario elige para cada turno).
+
+- **Hojas y diálogos** (`ui/components/TxandakaSurfaces.kt`): hojas
+  inferiores con esquinas superiores de 24dp, superficie del tema y
+  asa en `outlineVariant`; cabecera común con acento menta, título
+  grande y subtítulo; tarjetas de 16dp con borde suave y pastillas
+  para estados/centros. Diálogos de confirmación con esquinas de
+  24dp y superficie del tema. Centros con cabecera índigo y
+  seleccionado índigo/menta; gestor de turnos con cabecera índigo y
+  filas en tarjeta con avatar en tinte del turno; patrones con
+  celdas y chips en tinte y anillo índigo (menta en oscuro) al
+  seleccionar; detalle de día con chips de turno en tinte, tarjeta
+  de contrato en `primaryContainer` y alarma con selector de hora;
+  exportar con calendarios en tarjeta y seleccionado destacado;
+  perfil con tarjeta de complementos y stepper de trienios en
+  pastilla.
+- **Editor de turno**: vista previa en vivo con la celda real del
+  calendario (`CalendarDayCell`: tinte, barra, abreviatura, anillo
+  de hoy y alarma) junto a nombre, horario y alarma; selector de
+  color en chips circulares con anillo y check al seleccionar
+  (paleta completa en varias filas, sin recorte); horas de inicio,
+  fin y alarma con `TimePicker` Material3 en diálogo (24 h, con
+  opción de borrar en inicio/fin) en vez de campos de texto H/M.
+  Mismos campos y misma lógica de guardado.
+- **Estadísticas, resumen y año**: tarjetas redondeadas con acento
+  superior y número grande; «por turno» en tarjetas con avatar en
+  tinte y barra proporcional en el color derivado del turno
+  (`shiftBarColor`); importes y balances positivos en menta
+  (`positive`: menta oscura en claro, menta en oscuro), negativos
+  en `error`. Año con mini-meses en tarjeta, celdas en tinte y hoy
+  con anillo. Sin cambios de cálculo.
+- **Contratos**: línea temporal ordenada por inicio, con punto y
+  raíl índigo, contrato vigente destacado en `primaryContainer`
+  con pastilla «Vigente», centro y turnicidad en pastillas y fechas
+  en texto corto en español. Formulario en tarjeta.
+- **Widgets Glance** (mes, semana y hoy): colores como
+  `ColorProvider(day, night)` de Glance para seguir el tema del
+  sistema; celdas en tinte de turno con
+  abreviatura en `shiftOnTint` vía `ColorProvider(day, night)`,
+  hoy en pastilla índigo (menta en oscuro), días vecinos
+  atenuados, punto ámbar si hay nota y centro seleccionado en la
+  cabecera. El widget de hoy lleva cabecera índigo, chip en tinte,
+  nota del día y próximo turno de trabajo («Próximo: Mañana ·
+  M 7:00»). Se mantiene el refresco por doble vía de la fase P0 y
+  los datos por centro seleccionado.
+- **Capturas**: `Phase2ScreenshotTest` graba editor, estadísticas,
+  contratos y widget en claro y oscuro con datos deterministas. El
+  widget es una réplica fiel en Compose (Glance se renderiza como
+  RemoteViews en el launcher y no se puede capturar en JVM) con los
+  mismos tokens y helpers; la captura de mes no cambia.
