@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.StickyNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,9 +47,12 @@ import com.lrhsoft.shifterclone.ui.theme.shiftTint
  * Anatomía: fondo en tinte suave del turno, barra lateral de color,
  * abreviatura abajo a la izquierda y número arriba a la derecha.
  * Hoy lleva anillo índigo y el número en pastilla; el festivo pinta
- * el número en rojo; la nota es un punto ámbar y la alarma un icono
- * pequeño, sin tapar la letra del turno. Con dos turnos la celda se
- * parte en horizontal, una mitad por turno.
+ * el número en rojo. La nota, como en Shifter, ocupa casi toda la
+ * celda: capa de superficie semitransparente sobre el tinte y la
+ * barra del turno (se siguen percibiendo debajo) con el texto dentro;
+ * número, abreviatura(s) y alarma se dibujan sobre la capa para que
+ * sigan leyéndose. Con dos turnos la celda se parte en horizontal,
+ * una mitad por turno, y la capa va sobre la celda partida.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -74,7 +78,9 @@ fun CalendarDayCell(
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
     val visibleShifts = if (isCurrentMonth) shifts.take(2) else emptyList()
-    val showNote = isCurrentMonth && (hasNote || !noteText.isNullOrBlank())
+    val note = noteText?.trim()?.takeIf { it.isNotEmpty() }
+    val showNote = note != null
+    val showNoteDot = !showNote && isCurrentMonth && hasNote
     val showAlarm = isCurrentMonth && hasAlarm
 
     val description = buildString {
@@ -85,7 +91,8 @@ fun CalendarDayCell(
             append(", ")
             append(visibleShifts.joinToString(" y ") { it.name })
         }
-        if (showNote) append(", con nota")
+        if (note != null) append(", nota: $note")
+        else if (hasNote && isCurrentMonth) append(", con nota")
         if (showAlarm) append(", con alarma")
         if (!isCurrentMonth) append(", fuera del mes")
     }
@@ -129,14 +136,14 @@ fun CalendarDayCell(
     ) {
         if (visibleShifts.size >= 2) {
             Column(modifier = Modifier.fillMaxSize()) {
-                ShiftHalf(visibleShifts[0], dark, Modifier.weight(1f))
+                ShiftHalf(visibleShifts[0], dark, Modifier.weight(1f), showAbbreviation = !showNote)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(scheme.outlineVariant)
                 )
-                ShiftHalf(visibleShifts[1], dark, Modifier.weight(1f))
+                ShiftHalf(visibleShifts[1], dark, Modifier.weight(1f), showAbbreviation = !showNote)
             }
         } else if (visibleShifts.size == 1) {
             val shift = visibleShifts.first()
@@ -149,6 +156,55 @@ fun CalendarDayCell(
                     .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
                     .background(shiftBarColor(shift.toComposeColor(), dark))
             )
+        }
+
+        if (note != null) {
+            // Capa de nota estilo Shifter: casi toda la celda, fondo de
+            // superficie semitransparente para que el tinte y la barra
+            // del turno se perciban debajo. Fuera de mes, atenuada.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .alpha(if (isCurrentMonth) 1f else 0.55f)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(scheme.surface.copy(alpha = if (dark) 0.62f else 0.60f))
+                    .border(
+                        1.dp,
+                        scheme.outlineVariant.copy(alpha = 0.55f),
+                        RoundedCornerShape(9.dp)
+                    )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.StickyNote,
+                    contentDescription = null,
+                    tint = extra.noteDot,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 4.dp, top = 3.dp)
+                        .size(11.dp)
+                )
+                Text(
+                    text = note,
+                    fontSize = 9.5.sp,
+                    lineHeight = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Hueco arriba para iconos/número y abajo para
+                        // la abreviatura del turno.
+                        .padding(start = 8.dp, top = 17.dp, end = 5.dp, bottom = 21.dp)
+                )
+            }
+        }
+
+        // Abreviatura(s) sobre la capa de nota, para que se sigan
+        // leyendo; sin nota quedan igual que antes.
+        if (visibleShifts.size == 1) {
+            val shift = visibleShifts.first()
             Text(
                 text = shift.abbreviation,
                 fontSize = 15.sp,
@@ -160,6 +216,24 @@ fun CalendarDayCell(
                     .align(Alignment.BottomStart)
                     .padding(start = 10.dp, bottom = 6.dp, end = 14.dp)
             )
+        } else if (visibleShifts.size >= 2 && showNote) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                visibleShifts.take(2).forEach { shift ->
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        Text(
+                            text = shift.abbreviation,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = shiftOnTint(shift.toComposeColor(), dark),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 10.dp, end = 6.dp)
+                        )
+                    }
+                }
+            }
         }
 
         if (isInRange && isCurrentMonth) {
@@ -179,7 +253,7 @@ fun CalendarDayCell(
                 tint = scheme.onSurfaceVariant,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 7.dp, top = 5.dp)
+                    .padding(start = if (showNote) 19.dp else 7.dp, top = 5.dp)
                     .size(12.dp)
             )
         }
@@ -227,7 +301,7 @@ fun CalendarDayCell(
             }
         }
 
-        if (showNote) {
+        if (showNoteDot) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -243,7 +317,12 @@ fun CalendarDayCell(
 
 /** Mitad de una celda partida con dos turnos. */
 @Composable
-private fun ShiftHalf(shift: Shift, dark: Boolean, modifier: Modifier = Modifier) {
+private fun ShiftHalf(
+    shift: Shift,
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+    showAbbreviation: Boolean = true
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -258,7 +337,7 @@ private fun ShiftHalf(shift: Shift, dark: Boolean, modifier: Modifier = Modifier
                 .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
                 .background(shiftBarColor(shift.toComposeColor(), dark))
         )
-        Text(
+        if (showAbbreviation) Text(
             text = shift.abbreviation,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,

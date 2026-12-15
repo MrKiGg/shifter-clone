@@ -97,6 +97,14 @@ private fun MonthScreenFixture() {
             year = 2026, month = 12, day = 14,
             text = "Revisión", alarmHour = 6, alarmMinute = 30
         ),
+        "2026-12-9" to DayNote(
+            year = 2026, month = 12, day = 9,
+            text = "Reunión de equipo"
+        ),
+        "2026-12-18" to DayNote(
+            year = 2026, month = 12, day = 18,
+            text = "Doble turno"
+        ),
         "2026-12-24" to DayNote(
             year = 2026, month = 12, day = 24,
             text = "Cena familiar"

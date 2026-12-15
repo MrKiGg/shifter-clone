@@ -243,7 +243,7 @@ internal fun MonthGrid(
                             } else {
                                 emptyList()
                             }
-                            val note = if (inMonth) notes[key] else null
+                            val note = notes[key]
                             val isInRange = selectedRange?.contains(date) == true
                             val isEndpoint = date == selectedRange?.start ||
                                 date == selectedRange?.end
