@@ -111,9 +111,9 @@ usuario elige para cada turno).
   raíl índigo, contrato vigente destacado en `primaryContainer`
   con pastilla «Vigente», centro y turnicidad en pastillas y fechas
   en texto corto en español. Formulario en tarjeta.
-- **Widgets Glance** (mes, semana y hoy): base desde recursos
-  day/night (`values/colors.xml` y `values-night/colors.xml`) para
-  seguir el tema del sistema; celdas en tinte de turno con
+- **Widgets Glance** (mes, semana y hoy): colores como
+  `ColorProvider(day, night)` de Glance para seguir el tema del
+  sistema; celdas en tinte de turno con
   abreviatura en `shiftOnTint` vía `ColorProvider(day, night)`,
   hoy en pastilla índigo (menta en oscuro), días vecinos
   atenuados, punto ámbar si hay nota y centro seleccionado en la

@@ -117,9 +117,9 @@ private fun WeekDayCell(
             .padding(horizontal = 2.dp)
             .background(
                 if (first != null) WidgetColors.shiftTint(first)
-                else WidgetColors.surfaceVariant,
-                cornerRadius = 12.dp
+                else WidgetColors.surfaceVariant
             )
+            .cornerRadius(12.dp)
             .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -136,7 +136,7 @@ private fun WeekDayCell(
         if (isToday) {
             Box(
                 modifier = GlanceModifier
-                    .background(WidgetColors.todayPill, cornerRadius = 999.dp)
+                    .background(WidgetColors.todayPill).cornerRadius(999.dp)
                     .padding(horizontal = 7.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center
             ) {

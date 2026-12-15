@@ -149,16 +149,16 @@ private fun MonthDayCell(
                     first != null -> WidgetColors.shiftTint(first)
                     inMonth -> WidgetColors.surfaceVariant
                     else -> WidgetColors.background
-                },
-                cornerRadius = 8.dp
+                }
             )
+            .cornerRadius(8.dp)
             .padding(vertical = 3.dp, horizontal = 1.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (isToday) {
             Box(
                 modifier = GlanceModifier
-                    .background(WidgetColors.todayPill, cornerRadius = 999.dp)
+                    .background(WidgetColors.todayPill).cornerRadius(999.dp)
                     .padding(horizontal = 6.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center
             ) {

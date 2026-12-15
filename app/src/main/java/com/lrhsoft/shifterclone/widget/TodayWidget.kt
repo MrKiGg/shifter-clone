@@ -116,10 +116,8 @@ class TodayWidget : GlanceAppWidget() {
                         if (first != null) {
                             Box(
                                 modifier = GlanceModifier
-                                    .background(
-                                        WidgetColors.shiftTint(first),
-                                        cornerRadius = 12.dp
-                                    )
+                                    .background(WidgetColors.shiftTint(first))
+                                    .cornerRadius(12.dp)
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
