@@ -1,6 +1,8 @@
 package com.lrhsoft.shifterclone.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -29,6 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lrhsoft.shifterclone.model.StatsSummary
 import java.util.Locale
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
+import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
 
 @Composable
 fun YearSummary(
@@ -41,7 +48,7 @@ fun YearSummary(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F5F5))
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
@@ -70,7 +77,7 @@ fun YearSummary(
             text = "Resumen $year",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF212121)
+            color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(16.dp))
 
@@ -106,7 +113,7 @@ fun YearSummary(
         if (summary.byShift.isEmpty()) {
             Text(
                 text = "No hay turnos registrados este año.",
-                color = Color.Gray,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 24.dp)
             )
         } else {
@@ -115,25 +122,26 @@ fun YearSummary(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(item.shift.color)),
+                                .background(shiftTint(Color(item.shift.color), LocalTxandakaColors.current.darkTheme)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = item.shift.abbreviation,
-                                color = Color(item.shift.textColor),
+                                color = shiftOnTint(Color(item.shift.color), LocalTxandakaColors.current.darkTheme),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
                             )
@@ -144,16 +152,39 @@ fun YearSummary(
                             Text(
                                 text = "${item.count} día(s) · ${String.format(Locale.getDefault(), "%.1f", item.totalHours)} h",
                                 fontSize = 12.sp,
-                                color = Color.Gray
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (item.totalEarnings > 0) {
                             Text(
                                 text = String.format(Locale.getDefault(), "%.0f €", item.totalEarnings),
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E7D32)
+                                color = LocalTxandakaColors.current.positive
                             )
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        val maxCount = summary.byShift.maxOf { it.count }.coerceAtLeast(1)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(item.count.toFloat() / maxCount)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    shiftBarColor(
+                                        Color(item.shift.color),
+                                        LocalTxandakaColors.current.darkTheme
+                                    )
+                                )
+                        )
+                    }
                     }
                 }
             }
@@ -169,18 +200,39 @@ private fun StatCard(
 ) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 10.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(title, fontSize = 11.sp, color = Color.Gray)
-            Spacer(Modifier.height(4.dp))
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                value,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
+            Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

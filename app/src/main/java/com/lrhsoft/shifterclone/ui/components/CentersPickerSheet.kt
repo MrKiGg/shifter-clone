@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
 
 /**
  * Selector de centros al estilo del original (panel CALENDARIOS).
@@ -53,6 +55,8 @@ fun CentersPickerSheet(
     onRename: (index: Int, newName: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalTxandakaColors.current
     val slots = centers.take(5).let { list ->
         if (list.size >= 5) list else list + List(5 - list.size) { "Sin nombre" }
     }
@@ -64,21 +68,22 @@ fun CentersPickerSheet(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(12.dp)),
-            color = Color.White,
+                .clip(RoundedCornerShape(24.dp)),
+            color = scheme.surface,
+            contentColor = scheme.onSurface,
             shadowElevation = 8.dp
         ) {
             Column {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFD32F2F))
+                        .background(extra.header)
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "CENTROS",
-                        color = Color.White,
+                        color = extra.onHeader,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         letterSpacing = 1.sp
@@ -87,7 +92,7 @@ fun CentersPickerSheet(
                         onClick = onDismiss,
                         modifier = Modifier.align(Alignment.CenterEnd)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = extra.onHeader)
                     }
                 }
 
@@ -106,13 +111,13 @@ fun CentersPickerSheet(
                             .clip(RoundedCornerShape(24.dp))
                             .background(
                                 when {
-                                    isSelected -> Color(0xFF00897B)
-                                    else -> Color.White
+                                    isSelected -> extra.header
+                                    else -> scheme.surfaceVariant.copy(alpha = 0.55f)
                                 }
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isSelected) Color(0xFF00897B) else Color(0xFFBDBDBD),
+                                color = if (isSelected) extra.onHeaderMuted else scheme.outlineVariant,
                                 shape = RoundedCornerShape(24.dp)
                             )
                             .clickable(enabled = !editing) {
@@ -125,7 +130,7 @@ fun CentersPickerSheet(
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "Editar nombre",
-                            tint = if (isSelected) Color.White else Color(0xFF757575),
+                            tint = if (isSelected) extra.onHeaderMuted else scheme.onSurfaceVariant,
                             modifier = Modifier
                                 .size(22.dp)
                                 .clickable {
@@ -140,28 +145,28 @@ fun CentersPickerSheet(
                                 onValueChange = { draft = it },
                                 singleLine = true,
                                 textStyle = TextStyle(
-                                    color = if (isSelected) Color.White else Color(0xFF212121),
+                                    color = if (isSelected) extra.onHeader else scheme.onSurface,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold
                                 ),
-                                cursorBrush = SolidColor(if (isSelected) Color.White else Color(0xFF00897B)),
+                                cursorBrush = SolidColor(if (isSelected) extra.onHeaderMuted else scheme.primary),
                                 modifier = Modifier
                                     .weight(1f)
                                     .background(
-                                        (if (isSelected) Color.White else Color(0xFF00897B)).copy(alpha = 0.15f),
+                                        (if (isSelected) extra.onHeader else scheme.primary).copy(alpha = 0.15f),
                                         RoundedCornerShape(6.dp)
                                     )
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                 decorationBox = { inner ->
                                     if (draft.isEmpty()) {
-                                        Text("Sin nombre", color = Color.Gray, fontSize = 16.sp)
+                                        Text("Sin nombre", color = scheme.onSurfaceVariant, fontSize = 16.sp)
                                     }
                                     inner()
                                 }
                             )
                             Text(
                                 "OK",
-                                color = if (isSelected) Color.White else Color(0xFF00897B),
+                                color = if (isSelected) extra.onHeaderMuted else scheme.primary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 modifier = Modifier
@@ -175,7 +180,7 @@ fun CentersPickerSheet(
                         } else {
                             Text(
                                 text = "${index + 1}.-  $name",
-                                color = if (isSelected) Color.White else Color(0xFF212121),
+                                color = if (isSelected) extra.onHeader else scheme.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 16.sp,
                                 modifier = Modifier.weight(1f)
@@ -183,7 +188,7 @@ fun CentersPickerSheet(
                             Icon(
                                 Icons.Default.Menu,
                                 contentDescription = null,
-                                tint = if (isSelected) Color.White else Color(0xFF9E9E9E),
+                                tint = if (isSelected) extra.onHeaderMuted else scheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                         }

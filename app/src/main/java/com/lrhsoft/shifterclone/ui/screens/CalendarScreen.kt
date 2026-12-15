@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -100,13 +99,13 @@ import com.lrhsoft.shifterclone.ui.components.StatsPeriod
 import com.lrhsoft.shifterclone.ui.components.StatsSheet
 import com.lrhsoft.shifterclone.ui.components.YearOverview
 import com.lrhsoft.shifterclone.ui.components.YearSummary
-import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
-import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
-import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
-import com.lrhsoft.shifterclone.ui.theme.shiftTint
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
+import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -541,6 +540,9 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     }
     if (showExactAlarmDialog) {
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { showExactAlarmDialog = false },
             title = { Text("Alarmas exactas desactivadas") },
             text = {
@@ -577,6 +579,9 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     }
     if (showNotificationSettingsDialog) {
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { showNotificationSettingsDialog = false },
             title = { Text("Notificaciones desactivadas") },
             text = {

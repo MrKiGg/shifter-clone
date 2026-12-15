@@ -27,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -42,6 +43,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.lrhsoft.shifterclone.model.Shift
+import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
+import com.lrhsoft.shifterclone.ui.theme.shiftTint
+import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
+import com.lrhsoft.shifterclone.ui.theme.shiftBarColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,17 +57,21 @@ fun ShiftsManagerScreen(
     onDuplicate: (Shift) -> Unit,
     onDelete: (Shift) -> Unit,
     onCreate: () -> Unit
-) {
+ ) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalTxandakaColors.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
+            containerColor = scheme.background,
+            contentColor = scheme.onBackground,
             topBar = {
                 TopAppBar(
                     title = {
-                        Text("Turnos", fontWeight = FontWeight.Bold)
+                        Text("Turnos", fontWeight = FontWeight.Bold, color = extra.onHeader)
                     },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
@@ -70,18 +79,19 @@ fun ShiftsManagerScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF37474F),
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White
+                        containerColor = extra.header,
+                        titleContentColor = extra.onHeader,
+                        navigationIconContentColor = extra.onHeader
                     )
                 )
             },
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = onCreate,
-                    containerColor = Color(0xFFD32F2F)
+                    containerColor = extra.header,
+                    contentColor = extra.onHeader
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Nuevo turno", tint = Color.White)
+                    Icon(Icons.Default.Add, contentDescription = "Nuevo turno", tint = extra.onHeader)
                 }
             }
         ) { padding ->
@@ -94,7 +104,7 @@ fun ShiftsManagerScreen(
                 ) {
                     Text(
                         "No hay turnos. Pulsa + para crear uno.",
-                        color = Color.Gray,
+                        color = scheme.onSurfaceVariant,
                         fontSize = 15.sp
                     )
                 }
@@ -128,11 +138,14 @@ private fun ShiftManagerRow(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = LocalTxandakaColors.current.darkTheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFF7F7F7))
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surface)
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(16.dp))
             .clickable(onClick = onEdit)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -140,14 +153,14 @@ private fun ShiftManagerRow(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(shift.toComposeColor())
-                .border(1.dp, Color(0x22000000), RoundedCornerShape(8.dp)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(shiftTint(shift.toComposeColor(), dark))
+                .border(1.dp, shiftBarColor(shift.toComposeColor(), dark), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = shift.abbreviation,
-                color = shift.toTextComposeColor(),
+                color = shiftOnTint(shift.toComposeColor(), dark),
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp
             )
@@ -177,18 +190,18 @@ private fun ShiftManagerRow(
                 }
             }
             if (schedule.isNotEmpty()) {
-                Text(text = schedule, fontSize = 12.sp, color = Color.Gray)
+                Text(text = schedule, fontSize = 12.sp, color = scheme.onSurfaceVariant)
             }
         }
 
         IconButton(onClick = onEdit) {
-            Icon(Icons.Default.Edit, contentDescription = "Editar", tint = Color(0xFF455A64))
+            Icon(Icons.Default.Edit, contentDescription = "Editar", tint = scheme.onSurfaceVariant)
         }
         IconButton(onClick = onDuplicate) {
-            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicar", tint = Color(0xFF455A64))
+            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicar", tint = scheme.onSurfaceVariant)
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = Color(0xFFD32F2F))
+            Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = scheme.error)
         }
     }
 }

@@ -60,7 +60,9 @@ data class TxandakaExtraColors(
     val holiday: Color,
     val noteDot: Color,
     val contractBanner: Color,
-    val onContractBanner: Color
+    val onContractBanner: Color,
+    /** Importes/balances positivos: menta oscura en claro, menta en oscuro. */
+    val positive: Color
 )
 
 val LocalTxandakaColors = staticCompositionLocalOf {
@@ -73,7 +75,8 @@ val LocalTxandakaColors = staticCompositionLocalOf {
         holiday = TxandakaColors.Holiday,
         noteDot = TxandakaColors.NoteAmber,
         contractBanner = TxandakaColors.Mint.copy(alpha = 0.45f),
-        onContractBanner = TxandakaColors.Indigo
+        onContractBanner = TxandakaColors.Indigo,
+        positive = TxandakaColors.MintDark
     )
 }
 
@@ -90,7 +93,8 @@ private fun extraColors(darkTheme: Boolean): TxandakaExtraColors =
             holiday = TxandakaColors.HolidayDark,
             noteDot = TxandakaColors.NoteAmber,
             contractBanner = TxandakaColors.MintDark.copy(alpha = 0.35f),
-            onContractBanner = TxandakaColors.Mint
+            onContractBanner = TxandakaColors.Mint,
+            positive = TxandakaColors.Mint
         )
     } else {
         TxandakaExtraColors(
@@ -102,7 +106,8 @@ private fun extraColors(darkTheme: Boolean): TxandakaExtraColors =
             holiday = TxandakaColors.Holiday,
             noteDot = TxandakaColors.NoteAmber,
             contractBanner = TxandakaColors.Mint.copy(alpha = 0.45f),
-            onContractBanner = TxandakaColors.Indigo
+            onContractBanner = TxandakaColors.Indigo,
+            positive = TxandakaColors.MintDark
         )
     }
 

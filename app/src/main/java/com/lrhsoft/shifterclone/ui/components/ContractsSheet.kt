@@ -1,16 +1,22 @@
 package com.lrhsoft.shifterclone.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,11 +74,34 @@ fun ContractsSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    TxandakaModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        ContractsContent(
+            contracts = contracts,
+            defaultYearMonth = defaultYearMonth,
+            onSaveContracts = onSaveContracts,
+            onOpenContract = onOpenContract,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+/** Contenido de contratos, reutilizable en las capturas de CI. */
+@Composable
+internal fun ContractsContent(
+    contracts: List<WorkContract>,
+    defaultYearMonth: YearMonth = YearMonth.now(),
+    today: LocalDate = LocalDate.now(),
+    initialFilterMonth: Int? = null,
+    onSaveContracts: (List<WorkContract>) -> Unit,
+    onOpenContract: (WorkContract) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
     var local by remember { mutableStateOf(contracts) }
     var editing by remember { mutableStateOf<WorkContract?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var filterYear by remember(defaultYearMonth) { mutableIntStateOf(defaultYearMonth.year) }
-    var filterMonth by remember(defaultYearMonth) { mutableIntStateOf(defaultYearMonth.monthValue) }
+    var filterMonth by remember(defaultYearMonth) { mutableIntStateOf(initialFilterMonth ?: defaultYearMonth.monthValue) }
     var yearExpanded by remember { mutableStateOf(false) }
     var monthExpanded by remember { mutableStateOf(false) }
 
@@ -118,18 +146,13 @@ fun ContractsSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Contratos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Cerrar") }
-            }
-            Text(
-                "Filtra por mes. Pulsa el nombre para verlo en el calendario, o Editar para cambiarlo.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+            TxandakaSheetHeader(
+                title = "Contratos",
+                subtitle = "Filtra por mes. Pulsa el nombre para verlo en el calendario, o Editar para cambiarlo.",
+                onClose = onDismiss
             )
             Spacer(Modifier.height(12.dp))
 
@@ -175,57 +198,128 @@ fun ContractsSheet(
             }
 
             if (!showForm) {
-                filtered.forEach { c ->
-                    Column(
+                // Línea temporal: periodos ordenados por inicio, el
+                // vigente destacado en índigo/menta.
+                val ordered = filtered.sortedBy { it.startDate }
+                ordered.forEachIndexed { index, c ->
+                    val vigente = try {
+                        val st = LocalDate.parse(c.startDate)
+                        val en = c.endDate?.let { LocalDate.parse(it) }
+                        !today.isBefore(st) && (en == null || !today.isAfter(en))
+                    } catch (_: Exception) { false }
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF1565C0).copy(alpha = 0.12f))
-                            .clickable {
-                                onSaveContracts(local)
-                                onOpenContract(c)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .height(IntrinsicSize.Max)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.Work,
-                                contentDescription = null,
-                                tint = Color(0xFF1565C0),
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Text(
-                                c.name,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1565C0),
-                                fontSize = 15.sp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 10.dp)
-                            )
-                        }
-                        Text(
-                            "${c.startDate} -> ${c.endDate ?: "abierto"}",
-                            fontSize = 12.sp,
-                            color = Color(0xFF37474F),
-                            modifier = Modifier.padding(top = 4.dp, start = 32.dp)
-                        )
-                        if (c.center.isNotBlank()) {
-                            Text(
-                                c.center,
-                                fontSize = 12.sp,
-                                color = Color(0xFF37474F),
-                                modifier = Modifier.padding(start = 32.dp)
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(top = 4.dp, start = 20.dp)
+                        Column(
+                            modifier = Modifier.width(24.dp).fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            TextButton(onClick = { editing = c; showForm = true }) { Text("Editar") }
-                            TextButton(onClick = { local = local.filter { it.id != c.id } }) { Text("Borrar") }
-                            TextButton(onClick = { onSaveContracts(local); onOpenContract(c) }) { Text("Ver en calendario") }
+                            Spacer(Modifier.height(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(if (vigente) scheme.primary else scheme.surface)
+                                    .border(
+                                        2.dp,
+                                        if (vigente) scheme.primary else scheme.outlineVariant,
+                                        CircleShape
+                                    )
+                            )
+                            if (index < ordered.lastIndex) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .weight(1f)
+                                        .background(scheme.outlineVariant)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (vigente) scheme.primaryContainer.copy(alpha = 0.65f)
+                                    else scheme.surface
+                                )
+                                .border(
+                                    1.dp,
+                                    if (vigente) scheme.primary.copy(alpha = 0.5f)
+                                    else scheme.outlineVariant,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    onSaveContracts(local)
+                                    onOpenContract(c)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Work,
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Text(
+                                    c.name,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (vigente) scheme.onPrimaryContainer else scheme.onSurface,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 10.dp)
+                                )
+                                if (vigente) {
+                                    TxandakaPill(
+                                        text = "Vigente",
+                                        containerColor = scheme.secondaryContainer,
+                                        contentColor = scheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                            Text(
+                                "${formatContractDate(c.startDate)} → ${c.endDate?.let { formatContractDate(it) } ?: "abierto"}",
+                                fontSize = 13.sp,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp, start = 32.dp)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(top = 6.dp, start = 32.dp)
+                            ) {
+                                if (c.center.isNotBlank()) {
+                                    TxandakaPill(
+                                        text = c.center,
+                                        containerColor = scheme.surfaceVariant,
+                                        contentColor = scheme.onSurfaceVariant
+                                    )
+                                }
+                                if (c.hasTurnicidad) {
+                                    TxandakaPill(
+                                        text = "Turnicidad",
+                                        containerColor = scheme.surfaceVariant,
+                                        contentColor = scheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(top = 4.dp, start = 20.dp)
+                            ) {
+                                TextButton(onClick = { editing = c; showForm = true }) { Text("Editar") }
+                                TextButton(
+                                    onClick = { local = local.filter { it.id != c.id } },
+                                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                        contentColor = scheme.error
+                                    )
+                                ) { Text("Borrar") }
+                                TextButton(onClick = { onSaveContracts(local); onOpenContract(c) }) { Text("Ver en calendario") }
+                            }
                         }
                     }
                 }
@@ -258,7 +352,6 @@ fun ContractsSheet(
                 }
             }
             Spacer(Modifier.height(24.dp))
-        }
     }
 }
 
@@ -288,7 +381,14 @@ private fun ContractForm(
     var pickEnd by remember { mutableStateOf(false) }
     val centerOptions = listOf("Basurto", "Cruces")
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         ExposedDropdownMenuBox(expanded = centerExpanded, onExpandedChange = { centerExpanded = it }) {
             OutlinedTextField(
@@ -366,3 +466,12 @@ private fun DatePickDialog(initial: LocalDate, onDismiss: () -> Unit, onConfirm:
 
 private fun isValidDate(s: String): Boolean = try { LocalDate.parse(s.trim()); true } catch (_: DateTimeParseException) { false }
 private fun parseDateOrToday(s: String): LocalDate = try { LocalDate.parse(s.trim()) } catch (_: Exception) { LocalDate.now() }
+
+/** Fecha ISO a texto corto en español; si no parsea, tal cual. */
+private fun formatContractDate(iso: String): String = try {
+    val d = LocalDate.parse(iso.trim())
+    val month = d.month.getDisplayName(TextStyle.SHORT, Locale("es", "ES"))
+    "${d.dayOfMonth} $month ${d.year}"
+} catch (_: Exception) {
+    iso
+}

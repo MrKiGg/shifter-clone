@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tokens Txandaka para widgets Glance (claro). Ver values-night. -->
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_on_surface">#1A1A2E</color>
+    <color name="widget_muted">#5A5F7A</color>
+    <color name="widget_primary">#1B1464</color>
+    <color name="widget_header">#1B1464</color>
+    <color name="widget_on_header">#FFFFFF</color>
+    <color name="widget_on_header_muted">#B8D4C8</color>
+    <color name="widget_surface_variant">#E8EAF6</color>
+    <color name="widget_outline">#D6D9EA</color>
+    <color name="widget_note">#F9A825</color>
+</resources>
