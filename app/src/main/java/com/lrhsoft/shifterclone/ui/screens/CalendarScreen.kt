@@ -787,30 +787,33 @@ internal fun TxandakaHeader(
                         overflow = TextOverflow.Ellipsis
                     )
                 } else {
+                    // Un solo título que se atenúa hasta casi
+                    // desaparecer a mitad de gesto y reaparece ya
+                    // como el mes entrante: fundir los dos textos a
+                    // la vez los solapaba ilegibles en el punto medio.
                     val fraction = kotlin.math.abs(progress).coerceIn(0f, 1f)
                     val direction = if (progress < 0f) 1f else -1f
+                    val incoming = fraction >= 0.5f
                     Text(
-                        text = title,
+                        text = if (!incoming) {
+                            title
+                        } else if (direction > 0f) {
+                            titleNext
+                        } else {
+                            titlePrevious
+                        },
                         color = extra.onHeader,
                         fontWeight = FontWeight.Bold,
                         fontSize = 27.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.graphicsLayer {
-                            translationX = -direction * fraction * 28.dp.toPx()
-                            alpha = 1f - fraction
-                        }
-                    )
-                    Text(
-                        text = if (direction > 0f) titleNext else titlePrevious,
-                        color = extra.onHeader,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 27.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer {
-                            translationX = direction * (1f - fraction) * 28.dp.toPx()
-                            alpha = fraction
+                            translationX = if (!incoming) {
+                                -direction * fraction * 28.dp.toPx()
+                            } else {
+                                direction * (1f - fraction) * 28.dp.toPx()
+                            }
+                            alpha = kotlin.math.abs(fraction - 0.5f) * 2f
                         }
                     )
                 }
