@@ -30,7 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphenation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -168,7 +170,7 @@ fun CalendarDayCell(
                     .padding(3.dp)
                     .alpha(if (isCurrentMonth) 1f else 0.55f)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(scheme.surface.copy(alpha = if (dark) 0.62f else 0.60f))
+                    .background(scheme.surface.copy(alpha = if (dark) 0.58f else 0.55f))
                     .border(
                         1.dp,
                         scheme.outlineVariant.copy(alpha = 0.55f),
@@ -186,8 +188,9 @@ fun CalendarDayCell(
                 )
                 Text(
                     text = note,
-                    fontSize = 9.5.sp,
-                    lineHeight = 11.5.sp,
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    style = TextStyle(hyphenation = Hyphenation.None),
                     fontWeight = FontWeight.Medium,
                     color = scheme.onSurface,
                     maxLines = 4,
@@ -196,7 +199,15 @@ fun CalendarDayCell(
                         .fillMaxSize()
                         // Hueco arriba para iconos/número y abajo para
                         // la abreviatura del turno.
-                        .padding(start = 8.dp, top = 17.dp, end = 5.dp, bottom = 21.dp)
+                        .padding(
+                            start = 6.dp,
+                            // Hoy: texto bajo la pastilla del número.
+                            top = if (isToday && isCurrentMonth) 28.dp else 17.dp,
+                            // Dos turnos: hueco a la derecha para
+                            // las abreviaturas de cada mitad.
+                            end = if (visibleShifts.size >= 2) 17.dp else 4.dp,
+                            bottom = 21.dp
+                        )
                 )
             }
         }
@@ -228,8 +239,8 @@ fun CalendarDayCell(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 10.dp, end = 6.dp)
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 6.dp)
                         )
                     }
                 }

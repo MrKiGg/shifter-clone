@@ -43,9 +43,9 @@ con el contorno del mes.
   centro seleccionado (`HolidayCalendar`).
 - Nota (estilo Shifter, pedido por Jefe el 2026-12-15): capa que
   ocupa casi toda la celda (inset 3dp, esquinas 9dp) con fondo de
-  superficie semitransparente (~60% en claro, ~62% en oscuro), de
+  superficie semitransparente (~55% en claro, ~58% en oscuro), de
   modo que el tinte y la barra de color del turno se perciben debajo.
-  Dentro, iconito de nota arriba a la izquierda y el texto a 9,5sp,
+  Dentro, iconito de nota arriba a la izquierda y el texto a 9sp sin partir palabras,
   hasta 4 líneas con elipsis, con hueco arriba para iconos/número y
   abajo para la abreviatura. Número, abreviatura(s) y alarma se
   dibujan sobre la capa y siguen leyéndose; el punto ámbar solo
