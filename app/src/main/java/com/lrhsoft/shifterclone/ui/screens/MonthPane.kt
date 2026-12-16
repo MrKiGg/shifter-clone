@@ -202,6 +202,9 @@ internal fun MonthGrid(
     focusedContractId: String? = null,
     selectedCenter: String? = null,
     today: LocalDate = LocalDate.now(),
+    // false al compartir el mes como imagen: la nota es personal y
+    // solo queda el punto ámbar, sin texto ni icono de alarma.
+    showNoteText: Boolean = true,
     onDayClick: (Int, Int, Int) -> Unit,
     onDayLongClick: (Int, Int, Int) -> Unit,
     modifier: Modifier = Modifier
@@ -316,8 +319,12 @@ internal fun MonthGrid(
                                     isRangeEndpoint = isEndpoint,
                                     isInActiveContract = inActiveContract,
                                     hasNote = note?.hasText == true,
-                                    hasAlarm = note?.hasAlarm == true,
-                                    noteText = note?.text?.takeIf { it.isNotBlank() },
+                                    hasAlarm = showNoteText && note?.hasAlarm == true,
+                                    noteText = if (showNoteText) {
+                                        note?.text?.takeIf { it.isNotBlank() }
+                                    } else {
+                                        null
+                                    },
                                     isHoliday = inMonth && date in holidays,
                                     dateLabel = "${date.dayOfMonth} de " +
                                         date.month.getDisplayName(TextStyle.FULL, locale) +

@@ -158,3 +158,25 @@ Resumen no cambian de gesto.
 - Captura intermedia determinista en CI: progreso fijo −0,45
   hacia enero, en claro y oscuro (`month_parallax_light/dark.png`);
   las capturas de mes en reposo no cambian.
+
+## Compartir el mes como imagen
+
+Menú ⋯ → «Compartir mes como imagen»: comparte el mes que se está
+viendo y el centro seleccionado, pensado para WhatsApp.
+
+- PNG de 1080px de ancho (360dp renderizados a densidad 3 con un
+  GraphicsLayer de Compose, fuera de pantalla), vía FileProvider
+  con `ACTION_SEND image/png`, como el .ics y la copia.
+- Cabecera índigo con TXANDAKA, centro y mes en grande; la misma
+  rejilla de la app (contorno escalonado, vecinos atenuados, hoy
+  con anillo si es el mes actual, festivo en rojo, celda partida
+  con dos turnos) y leyenda al pie solo con los turnos presentes
+  ese mes, con su horario si lo tienen.
+- Siempre en claro, aunque la app esté en oscuro: se lee mejor en
+  chats y al imprimir.
+- Sin el texto de las notas, que es personal: el día con nota solo
+  lleva el punto ámbar y una línea al pie lo explica. Tampoco sale
+  el icono de alarma ni el resaltado de contrato.
+- Captura determinista en CI: `share_month.png` (diciembre de
+  2026, hoy el 14, notas y doble turno); las capturas de mes en
+  reposo no cambian.
