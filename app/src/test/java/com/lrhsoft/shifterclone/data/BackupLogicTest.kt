@@ -3,6 +3,7 @@ package com.lrhsoft.shifterclone.data
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,6 +104,29 @@ class BackupLogicTest {
         val envelope3 = JSONObject(BackupLogic.buildEnvelope(sampleData(), "2026-12-16T15:30:00"))
         envelope3.getJSONObject("data").getJSONObject("user_profile").put("category", "INVENTADA")
         assertTrue(error(BackupLogic.parse(envelope3.toString())).contains("user_profile"))
+    }
+
+    @Test
+    fun alarmToastFieldOldAndNewBackups() {
+        // Copia antigua sin el campo: importa y se lee como false.
+        val old = ok(BackupLogic.parse(BackupLogic.buildEnvelope(sampleData(), "2026-12-16T15:30:00")))
+        assertFalse(ShiftJson.parse(old.data.getValue("shifts"))[0].alarmToastEnabled)
+
+        // Copia nueva con el campo: ida y vuelta lo conserva.
+        val data = sampleData().toMutableMap()
+        data["shifts"] = JSONArray(data.getValue("shifts"))
+            .also { it.getJSONObject(0).put("alarmToastEnabled", true) }
+            .toString()
+        val backup = ok(BackupLogic.parse(BackupLogic.buildEnvelope(data, "2026-12-16T15:30:00")))
+        assertTrue(ShiftJson.parse(backup.data.getValue("shifts"))[0].alarmToastEnabled)
+        val again = ok(BackupLogic.parse(BackupLogic.buildEnvelope(backup.data, "2026-12-17T09:00:00")))
+        assertTrue(ShiftJson.parse(again.data.getValue("shifts"))[0].alarmToastEnabled)
+
+        // Tipo incorrecto: rechazo estricto, sin importar nada.
+        val bad = JSONObject(BackupLogic.buildEnvelope(sampleData(), "2026-12-16T15:30:00"))
+        bad.getJSONObject("data").getJSONArray("shifts").getJSONObject(0)
+            .put("alarmToastEnabled", "sí")
+        assertTrue(error(BackupLogic.parse(bad.toString())).contains("alarmToastEnabled"))
     }
 
     @Test

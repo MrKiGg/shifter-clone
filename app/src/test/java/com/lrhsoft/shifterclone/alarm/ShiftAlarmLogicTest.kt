@@ -3,6 +3,7 @@ package com.lrhsoft.shifterclone.alarm
 import com.lrhsoft.shifterclone.model.DayAssignment
 import com.lrhsoft.shifterclone.model.Shift
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,6 +98,21 @@ class ShiftAlarmLogicTest {
             "Alarma programada: jueves 31 de diciembre, 21:00",
             ShiftAlarmLogic.toastLabel(dayBefore)
         )
+    }
+
+    @Test
+    fun `aviso al pintar solo con alarma y opcion activadas`() {
+        // Por defecto apagado: alarma sí, mensaje no.
+        assertFalse(ShiftAlarmLogic.shouldShowAlarmToast(manana))
+        assertTrue(
+            ShiftAlarmLogic.shouldShowAlarmToast(manana.copy(alarmToastEnabled = true))
+        )
+        assertFalse(
+            ShiftAlarmLogic.shouldShowAlarmToast(
+                manana.copy(autoAlarm = false, alarmToastEnabled = true)
+            )
+        )
+        assertFalse(ShiftAlarmLogic.shouldShowAlarmToast(libre.copy(alarmToastEnabled = true)))
     }
 
     @Test

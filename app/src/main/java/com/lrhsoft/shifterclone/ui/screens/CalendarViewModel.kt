@@ -356,8 +356,10 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val planned = syncAfterChange()
             // Confirmación con la fecha real si esta pintada programa alarma.
             if (!wasPainted) {
-                planned.firstOrNull { it.date == date && it.shift.id == selectedId }
-                    ?.let { _alarmToast.value = ShiftAlarmLogic.toastLabel(it) }
+                planned.firstOrNull {
+                    it.date == date && it.shift.id == selectedId &&
+                        ShiftAlarmLogic.shouldShowAlarmToast(it.shift)
+                }?.let { _alarmToast.value = ShiftAlarmLogic.toastLabel(it) }
             }
         }
     }
@@ -437,7 +439,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             if (index >= 0) current[index] = shift else current.add(shift)
             repo.saveShifts(current)
             val planned = syncAfterChange()
-            if (shift.autoAlarm) {
+            if (ShiftAlarmLogic.shouldShowAlarmToast(shift)) {
                 planned.firstOrNull { it.shift.id == shift.id }
                     ?.let { _alarmToast.value = ShiftAlarmLogic.toastLabel(it) }
             }
