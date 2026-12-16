@@ -126,3 +126,35 @@ usuario elige para cada turno).
   widget es una réplica fiel en Compose (Glance se renderiza como
   RemoteViews en el launcher y no se puede capturar en JVM) con los
   mismos tokens y helpers; la captura de mes no cambia.
+
+## Transición entre meses: deslizamiento con parallax
+
+Opción B elegida por Jefe el 2026-12-15 (frente al giro 3D de
+Shifter y al volteo de página). Solo en la vista Mes; Año y
+Resumen no cambian de gesto.
+
+- El arrastre horizontal sigue el dedo 1:1. El mes actual se
+  desplaza con el dedo encogiendo hasta escala 0,96 y atenuándose
+  hasta alfa 0,80 al completar.
+- El mes entrante se renderiza de verdad detrás (turnos, notas,
+  festivos y su propio contorno escalonado), desplazado solo el
+  35% del ancho al empezar (parallax, no pegado al saliente), con
+  escala 0,96→1 y alfa 0,60→1 hasta aterrizar.
+- Al soltar: si el desplazamiento supera el 30% del ancho o hay
+  un fling claro (≥1,1 anchos/segundo) en la dirección del
+  arrastre, completa con muelle (spring, damping 0,88); un fling
+  en contra devuelve el mes aunque se pasara el umbral. El estado
+  del mes solo cambia al completar, sin salto al aterrizar.
+- Las flechas ‹ › de la cabecera animan la misma transición
+  completa; el título del mes funde y se desplaza 28dp en
+  sincronía, sin tocar el subtítulo de hoy.
+- Pintar no se rompe: el toque corto pinta como siempre y durante
+  el arrastre/cierre se ignoran los toques de pintado hasta
+  aterrizar. Con «reducir animaciones» del sistema (escala de
+  animador a 0) el cambio es instantáneo.
+- Rendimiento: solo `graphicsLayer` (translationX, escala, alfa);
+  el progreso se lee dentro de la capa y no recompone las celdas.
+  El mes entrante solo se compone durante el gesto o el cierre.
+- Captura intermedia determinista en CI: progreso fijo −0,45
+  hacia enero, en claro y oscuro (`month_parallax_light/dark.png`);
+  las capturas de mes en reposo no cambian.

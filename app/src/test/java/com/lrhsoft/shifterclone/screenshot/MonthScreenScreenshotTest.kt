@@ -1,7 +1,9 @@
 package com.lrhsoft.shifterclone.screenshot
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +20,7 @@ import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.ui.screens.BottomModeBar
 import com.lrhsoft.shifterclone.ui.screens.EditMode
 import com.lrhsoft.shifterclone.ui.screens.MonthGrid
+import com.lrhsoft.shifterclone.ui.screens.MonthParallaxLayers
 import com.lrhsoft.shifterclone.ui.screens.PaintPaletteBar
 import com.lrhsoft.shifterclone.ui.screens.TopTab
 import com.lrhsoft.shifterclone.ui.screens.TopTabBar
@@ -66,10 +69,33 @@ class MonthScreenScreenshotTest {
         }
         composeRule.onRoot().captureRoboImage("src/test/snapshots/month_dark.png")
     }
+
+    // Estado intermedio del deslizamiento con parallax hacia enero
+    // (progreso fijo -0,45): ambos meses visibles, diciembre
+    // desplazado y encogido, enero entrando detrás con parallax.
+    @Test
+    fun monthParallaxLight() {
+        composeRule.setContent {
+            ShifterTheme(darkTheme = false) {
+                MonthScreenFixture(parallaxProgress = -0.45f)
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/month_parallax_light.png")
+    }
+
+    @Test
+    fun monthParallaxDark() {
+        composeRule.setContent {
+            ShifterTheme(darkTheme = true) {
+                MonthScreenFixture(parallaxProgress = -0.45f)
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/month_parallax_dark.png")
+    }
 }
 
 @Composable
-private fun MonthScreenFixture() {
+private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
     val shifts = Shift.DEFAULT_SHIFTS
     val byAbbreviation = shifts.associateBy { it.abbreviation }
     // Patrón de diciembre de 2026; el 18 lleva dos turnos (T + N).
@@ -83,7 +109,7 @@ private fun MonthScreenFixture() {
         25 to listOf("V"), 26 to listOf("V"), 27 to listOf("L"), 28 to listOf("M"),
         29 to listOf("M"), 30 to listOf("T"), 31 to listOf("N")
     )
-    val assignments = plan.map { (day, abbreviations) ->
+    val december = plan.map { (day, abbreviations) ->
         val key = "2026-12-$day"
         key to DayAssignment(
             year = 2026,
@@ -92,6 +118,25 @@ private fun MonthScreenFixture() {
             shiftIds = abbreviations.mapNotNull { byAbbreviation[it]?.id }
         )
     }.toMap()
+    // Enero de 2027 para la captura intermedia del parallax.
+    val januaryPlan = mapOf(
+        1 to "L", 2 to "L", 3 to "M", 4 to "M", 5 to "T", 6 to "T",
+        7 to "N", 8 to "L", 9 to "L", 10 to "M", 11 to "M", 12 to "T",
+        13 to "T", 14 to "N", 15 to "L", 16 to "L", 17 to "M", 18 to "M",
+        19 to "T", 20 to "T", 21 to "N", 22 to "L", 23 to "L", 24 to "M",
+        25 to "M", 26 to "T", 27 to "T", 28 to "N", 29 to "L", 30 to "L",
+        31 to "M"
+    )
+    val january = januaryPlan.map { (day, abbreviation) ->
+        val key = "2027-1-$day"
+        key to DayAssignment(
+            year = 2027,
+            month = 1,
+            day = day,
+            shiftIds = listOfNotNull(byAbbreviation[abbreviation]?.id)
+        )
+    }.toMap()
+    val assignments = december + january
     val notes = mapOf(
         "2026-12-14" to DayNote(
             year = 2026, month = 12, day = 14,
@@ -120,6 +165,13 @@ private fun MonthScreenFixture() {
             selectedCenter = "Basurto",
             title = "Diciembre 2026",
             subtitle = "Hoy: Mañana 07:00–15:00",
+            titleProgress = if (parallaxProgress != 0f) {
+                { parallaxProgress }
+            } else {
+                null
+            },
+            titleNext = "Enero 2027",
+            titlePrevious = "Noviembre 2026",
             onCenterClick = {},
             onPrevious = {},
             onNext = {},
@@ -133,21 +185,34 @@ private fun MonthScreenFixture() {
             selected = TopTab.MONTH,
             onSelect = {}
         )
-        MonthGrid(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            yearMonth = YearMonth.of(2026, 12),
-            assignments = assignments,
-            shifts = shifts,
-            notes = notes,
-            selectedRange = null,
-            selectedCenter = "Basurto",
-            today = LocalDate.of(2026, 12, 14),
-            onDayClick = { _, _, _ -> },
-            onDayLongClick = { _, _, _ -> }
-        )
+        @Composable
+        fun grid(yearMonth: YearMonth) {
+            MonthGrid(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 8.dp),
+                yearMonth = yearMonth,
+                assignments = assignments,
+                shifts = shifts,
+                notes = notes,
+                selectedRange = null,
+                selectedCenter = "Basurto",
+                today = LocalDate.of(2026, 12, 14),
+                onDayClick = { _, _, _ -> },
+                onDayLongClick = { _, _, _ -> }
+            )
+        }
+        if (parallaxProgress == 0f) {
+            Box(Modifier.weight(1f)) { grid(YearMonth.of(2026, 12)) }
+        } else {
+            MonthParallaxLayers(
+                progress = { parallaxProgress },
+                showIncoming = true,
+                modifier = Modifier.weight(1f),
+                incoming = { grid(YearMonth.of(2027, 1)) },
+                current = { grid(YearMonth.of(2026, 12)) }
+            )
+        }
         PaintPaletteBar(
             shifts = shifts,
             selectedId = byAbbreviation["M"]?.id,
