@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h1080dp")
+@Config(sdk = [35], qualifiers = "w412dp-h1500dp")
 class BackupScreenshotTest {
 
     @get:Rule
@@ -74,7 +74,7 @@ private fun BackupFixture() {
     )
     Column(
         modifier = Modifier
-            .size(width = 412.dp, height = 1040.dp)
+            .size(width = 412.dp, height = 1460.dp)
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
