@@ -91,6 +91,7 @@ internal class ShiftEditorState(shift: Shift?) {
     var alarmHour by mutableStateOf(shift?.alarmHour?.toString() ?: "6")
     var alarmMinute by mutableStateOf(shift?.alarmMinute?.toString()?.padStart(2, '0') ?: "30")
     var alarmDayBefore by mutableStateOf(shift?.alarmDayBefore ?: false)
+    var alarmToastEnabled by mutableStateOf(shift?.alarmToastEnabled ?: false)
 
     val alarmTimeValid: Boolean
         get() = alarmHour.toIntOrNull() in 0..23 && alarmMinute.toIntOrNull() in 0..59
@@ -113,7 +114,10 @@ internal class ShiftEditorState(shift: Shift?) {
         autoAlarm = autoAlarm && !isRest,
         alarmHour = if (autoAlarm && !isRest) alarmHour.toIntOrNull()?.coerceIn(0, 23) else original?.alarmHour,
         alarmMinute = if (autoAlarm && !isRest) alarmMinute.toIntOrNull()?.coerceIn(0, 59) else original?.alarmMinute,
-        alarmDayBefore = alarmDayBefore
+        alarmDayBefore = alarmDayBefore,
+        // Se conserva aunque la alarma esté apagada: al reactivarla,
+        // la opción sigue como la dejó el usuario.
+        alarmToastEnabled = alarmToastEnabled
     )
 
     /** Turno tal como se verá pintado en el calendario. */
@@ -351,6 +355,26 @@ internal fun ShiftEditorForm(state: ShiftEditorState) {
                         "Pon una hora válida (0-23 : 00-59)",
                         fontSize = 12.sp,
                         color = scheme.error
+                    )
+                }
+                // Aviso al pintar: apagado por defecto, la alarma se
+                // programa igual pero sin mensaje.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Avisar al pintar",
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onPrimaryContainer
+                        )
+                        Text(
+                            "Muestra un mensaje con el día y la hora de la alarma al pintar este turno",
+                            fontSize = 12.sp,
+                            color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
+                        )
+                    }
+                    Switch(
+                        checked = state.alarmToastEnabled,
+                        onCheckedChange = { state.alarmToastEnabled = it }
                     )
                 }
             }

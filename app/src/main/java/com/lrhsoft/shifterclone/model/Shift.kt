@@ -26,7 +26,13 @@ data class Shift(
     /** Minuto por defecto de la alarma automática (0-59) */
     val alarmMinute: Int? = null,
     /** Si true, la alarma suena el día anterior al turno */
-    val alarmDayBefore: Boolean = false
+    val alarmDayBefore: Boolean = false,
+    /**
+     * Si true, al pintar este turno (o guardarlo con días pintados) se
+     * muestra el mensaje «Alarma programada: día, hora». Por defecto
+     * false: la alarma se programa igual, pero en silencio.
+     */
+    val alarmToastEnabled: Boolean = false
 ) {
     fun toComposeColor(): Color = Color(color)
     fun toTextComposeColor(): Color = Color(textColor)

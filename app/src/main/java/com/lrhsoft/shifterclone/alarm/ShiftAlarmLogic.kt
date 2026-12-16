@@ -77,6 +77,14 @@ object ShiftAlarmLogic {
     }
 
     /**
+     * ¿Mostrar el mensaje «Alarma programada: …» de este turno? Solo si
+     * tiene alarma automática y el aviso está activado en su editor
+     * (por defecto no: la alarma se programa igual, en silencio).
+     */
+    fun shouldShowAlarmToast(shift: Shift): Boolean =
+        shift.autoAlarm && shift.alarmToastEnabled
+
+    /**
      * Texto de confirmación para el usuario con el instante real en que
      * sonará la alarma (p. ej. «Alarma programada: martes 15 de
      * diciembre, 06:30»). Permite verificar sin esperar a que suene.

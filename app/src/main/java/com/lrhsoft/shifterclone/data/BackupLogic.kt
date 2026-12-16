@@ -214,6 +214,12 @@ object BackupLogic {
         }
     }
 
+    private fun optionalBoolean(key: String, obj: JSONObject, field: String) {
+        if (obj.has(field) && !obj.isNull(field) && obj.opt(field) !is Boolean) {
+            fail(key, "el campo «$field» no es verdadero/falso")
+        }
+    }
+
     private fun validateShifts(key: String, value: Any): JSONArray {
         val arr = asArray(key, value)
         for (i in 0 until arr.length()) {
@@ -226,6 +232,8 @@ object BackupLogic {
                 "textColor", "startHour", "startMinute", "endHour", "endMinute",
                 "hourlyRate", "alarmHour", "alarmMinute"
             ).forEach { optionalNumberOrNull(key, o, it) }
+            // Copias antiguas sin el campo: vale (se lee como false).
+            optionalBoolean(key, o, "alarmToastEnabled")
         }
         return arr
     }

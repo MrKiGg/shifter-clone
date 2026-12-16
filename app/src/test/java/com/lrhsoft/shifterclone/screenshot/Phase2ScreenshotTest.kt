@@ -64,7 +64,7 @@ import java.time.YearMonth
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h1320dp")
+@Config(sdk = [35], qualifiers = "w412dp-h1420dp")
 class Phase2ScreenshotTest {
 
     @get:Rule
@@ -109,7 +109,7 @@ private fun EditorFixture() {
     val manana = Shift.DEFAULT_SHIFTS.first { it.abbreviation == "M" }
     Column(
         modifier = Modifier
-            .size(width = 412.dp, height = 1240.dp)
+            .size(width = 412.dp, height = 1340.dp)
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
