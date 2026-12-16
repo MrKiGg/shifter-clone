@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Undo
@@ -99,7 +100,10 @@ import com.lrhsoft.shifterclone.ui.components.PatternPickStartBanner
 import com.lrhsoft.shifterclone.ui.components.PatternsManagerSheet
 import com.lrhsoft.shifterclone.ui.components.ProfileSheet
 import com.lrhsoft.shifterclone.ui.components.ShiftEditorDialog
+import com.lrhsoft.shifterclone.ui.components.ShareMonthCapture
+import com.lrhsoft.shifterclone.ui.components.ShareMonthRequest
 import com.lrhsoft.shifterclone.ui.components.ShiftsManagerScreen
+import com.lrhsoft.shifterclone.ui.components.buildShareMonthIntent
 import com.lrhsoft.shifterclone.ui.components.StatsPeriod
 import com.lrhsoft.shifterclone.ui.components.StatsSheet
 import com.lrhsoft.shifterclone.ui.components.YearOverview
@@ -108,7 +112,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
 import com.lrhsoft.shifterclone.ui.theme.shiftTint
 import com.lrhsoft.shifterclone.ui.theme.shiftOnTint
@@ -278,6 +284,8 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             viewModel.clearAlarmToast()
         }
     }
+    // --- Compartir el mes como imagen: foto de datos al pulsar ---
+    var shareMonthRequest by remember { mutableStateOf<ShareMonthRequest?>(null) }
     // --- Copia de seguridad: selector de fichero sin permisos ---
     val showBackup by viewModel.showBackup.collectAsState()
     val backupCurrentCounts by viewModel.backupCurrentCounts.collectAsState()
@@ -350,6 +358,17 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 onStats = { viewModel.openStats() },
                 onExport = { viewModel.openExport() },
                 onBackup = { viewModel.openBackup() },
+                onShareMonth = {
+                    if (!monthTransition.isActive) {
+                        shareMonthRequest = ShareMonthRequest(
+                            yearMonth = state.currentMonth,
+                            center = state.selectedCenter,
+                            assignments = state.assignments,
+                            shifts = state.shifts,
+                            notes = state.notes
+                        )
+                    }
+                },
                 onToday = { if (!monthTransition.isActive) viewModel.goToToday() }
             )
         },
@@ -437,6 +456,44 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
         }
     }
 
+    shareMonthRequest?.let { request ->
+        ShareMonthCapture(
+            request = request,
+            onCaptured = { bitmap ->
+                shareMonthRequest = null
+                transitionScope.launch {
+                    try {
+                        val intent = withContext(Dispatchers.IO) {
+                            buildShareMonthIntent(context, bitmap, request)
+                        }
+                        context.startActivity(
+                            Intent.createChooser(intent, "Compartir mes como imagen")
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            "No hay ninguna app para compartir la imagen",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            context,
+                            "No se pudo crear la imagen: ${e.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            },
+            onError = { message ->
+                shareMonthRequest = null
+                Toast.makeText(
+                    context,
+                    "No se pudo crear la imagen: $message",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
     if (state.showShiftsManager) {
         ShiftsManagerScreen(
             shifts = state.shifts,
@@ -747,6 +804,7 @@ internal fun TxandakaHeader(
     onStats: () -> Unit,
     onExport: () -> Unit,
     onBackup: () -> Unit = {},
+    onShareMonth: () -> Unit = {},
     onToday: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -833,6 +891,11 @@ internal fun TxandakaHeader(
                         text = { Text("Copia de seguridad") },
                         leadingIcon = { Icon(Icons.Default.Backup, contentDescription = null) },
                         onClick = { menuExpanded = false; onBackup() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Compartir mes como imagen") },
+                        leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                        onClick = { menuExpanded = false; onShareMonth() }
                     )
                     DropdownMenuItem(
                         text = { Text("Hoy") },
