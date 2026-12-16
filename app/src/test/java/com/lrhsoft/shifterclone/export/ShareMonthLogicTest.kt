@@ -86,7 +86,7 @@ class ShareMonthLogicTest {
         val two = ShareMonthLogic.imageHeightDp(2, hasNotes = false)
         val three = ShareMonthLogic.imageHeightDp(3, hasNotes = false)
         val threeWithNotes = ShareMonthLogic.imageHeightDp(3, hasNotes = true)
-        assertEquals(44, three - two)
+        assertEquals(50, three - two)
         assertEquals(22, threeWithNotes - three)
         assertEquals(true, two > none)
     }

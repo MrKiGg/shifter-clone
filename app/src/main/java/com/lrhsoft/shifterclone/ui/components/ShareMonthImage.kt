@@ -238,7 +238,7 @@ fun ShareMonthImageContent(request: ShareMonthRequest) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp),
+                                .height(50.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             row.forEach { shift ->
@@ -278,7 +278,7 @@ private fun LegendChip(shift: Shift, modifier: Modifier = Modifier) {
     val schedule = ShareMonthLogic.scheduleLabel(shift)
     Row(
         modifier = modifier
-            .height(38.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(shiftTint(shift.toComposeColor(), dark))
             .border(

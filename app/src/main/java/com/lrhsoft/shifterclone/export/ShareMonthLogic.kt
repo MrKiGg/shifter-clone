@@ -66,7 +66,7 @@ object ShareMonthLogic {
      */
     fun imageHeightDp(legendCount: Int, hasNotes: Boolean): Int {
         val legendRows = (legendCount + 1) / 2
-        val legend = if (legendCount == 0) 10 else 28 + legendRows * 44
+        val legend = if (legendCount == 0) 10 else 28 + legendRows * 50
         val notesLine = if (hasNotes) 22 else 0
         return 92 + 500 + legend + notesLine + 14
     }
