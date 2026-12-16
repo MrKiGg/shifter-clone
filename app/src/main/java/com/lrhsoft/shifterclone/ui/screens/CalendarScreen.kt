@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -87,6 +88,8 @@ import com.lrhsoft.shifterclone.data.LaborRightsCalculator
 import com.lrhsoft.shifterclone.data.StatsCalculator
 import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.ui.components.ApplyPatternDialog
+import com.lrhsoft.shifterclone.ui.components.BackupPreviewContent
+import com.lrhsoft.shifterclone.ui.components.BackupSheet
 import com.lrhsoft.shifterclone.ui.components.CentersPickerSheet
 import com.lrhsoft.shifterclone.ui.components.ContractsSheet
 import com.lrhsoft.shifterclone.ui.components.DayDetailSheet
@@ -275,6 +278,18 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             viewModel.clearAlarmToast()
         }
     }
+    // --- Copia de seguridad: selector de fichero sin permisos ---
+    val showBackup by viewModel.showBackup.collectAsState()
+    val backupCurrentCounts by viewModel.backupCurrentCounts.collectAsState()
+    val previousBackupLabel by viewModel.previousBackupLabel.collectAsState()
+    val backupMessage by viewModel.backupMessage.collectAsState()
+    val backupError by viewModel.backupError.collectAsState()
+    val backupPreview by viewModel.backupPreview.collectAsState()
+    val backupFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.onBackupFilePicked(uri)
+    }
     LaunchedEffect(state.showExport) {
         if (state.showExport) {
             hasCalendarPermission = calendarPermissionGranted()
@@ -334,6 +349,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 onContracts = { viewModel.openContracts() },
                 onStats = { viewModel.openStats() },
                 onExport = { viewModel.openExport() },
+                onBackup = { viewModel.openBackup() },
                 onToday = { if (!monthTransition.isActive) viewModel.goToToday() }
             )
         },
@@ -536,6 +552,59 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             onDismiss = { viewModel.dismissExport() }
         )
     }
+    if (showBackup) {
+        BackupSheet(
+            currentCounts = backupCurrentCounts,
+            previousBackupLabel = previousBackupLabel,
+            statusMessage = backupMessage,
+            errorMessage = backupError,
+            onExport = {
+                viewModel.buildBackupShareIntent { intent ->
+                    if (intent != null) {
+                        try {
+                            context.startActivity(
+                                Intent.createChooser(intent, "Guardar copia de Txandaka")
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(
+                                context,
+                                "No hay ninguna app para guardar la copia",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            },
+            onImport = {
+                // Sin filtro estricto de tipo: algunos gestores sirven el
+                // JSON como octet-stream; la validación ya rechaza lo que
+                // no sea una copia de Txandaka sin tocar nada.
+                backupFileLauncher.launch(arrayOf("*/*"))
+            },
+            onRestorePrevious = { viewModel.requestRestorePrevious() },
+            onDismiss = { viewModel.dismissBackup() }
+        )
+    }
+    backupPreview?.let { preview ->
+        AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            onDismissRequest = { viewModel.cancelBackupPreview() },
+            title = null,
+            text = {
+                BackupPreviewContent(
+                    exportedAtLabel = viewModel.formatExportedAt(preview.backup.exportedAt),
+                    incoming = preview.backup.counts,
+                    current = preview.currentCounts,
+                    isPreviousRestore = preview.isPreviousRestore,
+                    onConfirm = { viewModel.confirmBackupImport() },
+                    onCancel = { viewModel.cancelBackupPreview() }
+                )
+            },
+            confirmButton = {}
+        )
+    }
     if (showPatternsList) {
         PatternsManagerSheet(
             patterns = savedPatterns,
@@ -677,6 +746,7 @@ internal fun TxandakaHeader(
     onContracts: () -> Unit,
     onStats: () -> Unit,
     onExport: () -> Unit,
+    onBackup: () -> Unit = {},
     onToday: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -758,6 +828,11 @@ internal fun TxandakaHeader(
                         text = { Text("Exportar") },
                         leadingIcon = { Icon(Icons.Default.Upload, contentDescription = null) },
                         onClick = { menuExpanded = false; onExport() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Copia de seguridad") },
+                        leadingIcon = { Icon(Icons.Default.Backup, contentDescription = null) },
+                        onClick = { menuExpanded = false; onBackup() }
                     )
                     DropdownMenuItem(
                         text = { Text("Hoy") },
