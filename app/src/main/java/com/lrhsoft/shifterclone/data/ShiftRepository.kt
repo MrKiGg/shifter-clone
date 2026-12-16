@@ -15,6 +15,7 @@ import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.model.UserProfile
 import com.lrhsoft.shifterclone.model.WorkContract
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
@@ -546,6 +547,65 @@ class ShiftRepository(private val context: Context) {
             list
         } catch (e: Exception) {
             emptyList()
+        }
+    }
+
+    // --- Copia de seguridad (ver BackupLogic y docs/BACKUP.md) ---------
+
+    private fun backupKeys() = mapOf(
+        "shifts" to shiftsKey,
+        "assignments_by_center" to assignmentsByCenterKey,
+        "notes" to notesKey,
+        "user_profile" to profileKey,
+        "work_contracts" to contractsKey,
+        "saved_patterns" to patternsKey,
+        "selected_center" to selectedCenterKey,
+        "center_names" to centerNamesKey
+    )
+
+    /**
+     * Foto completa de los datos para exportar. Siempre autocontenida:
+     * lo que aún no se ha guardado nunca viaja con su valor por defecto
+     * (turnos de fábrica, centros por defecto, listas vacías). La clave
+     * legacy `assignments` no viaja: si es lo único que hay, se convierte
+     * a `assignments_by_center` bajo Basurto, como hace la migración.
+     */
+    suspend fun snapshotBackupData(): Map<String, String> {
+        val prefs = context.dataStore.data.first()
+        val byCenter = prefs[assignmentsByCenterKey]?.takeIf { it.isNotBlank() }
+            ?: prefs[assignmentsKey]?.takeIf { it.isNotBlank() }?.let { legacy ->
+                JSONObject().put("Basurto", JSONObject(legacy)).toString()
+            }
+            ?: "{}"
+        return linkedMapOf(
+            "shifts" to (prefs[shiftsKey]?.takeIf { it.isNotBlank() }
+                ?: shiftsToJson(Shift.DEFAULT_SHIFTS)),
+            "assignments_by_center" to byCenter,
+            "notes" to (prefs[notesKey]?.takeIf { it.isNotBlank() } ?: "{}"),
+            "user_profile" to (prefs[profileKey]?.takeIf { it.isNotBlank() }
+                ?: profileToJson(UserProfile())),
+            "work_contracts" to (prefs[contractsKey]?.takeIf { it.isNotBlank() } ?: "[]"),
+            "saved_patterns" to (prefs[patternsKey]?.takeIf { it.isNotBlank() } ?: "[]"),
+            "selected_center" to (prefs[selectedCenterKey]?.takeIf { it.isNotBlank() }
+                ?: "Basurto"),
+            "center_names" to (prefs[centerNamesKey]?.takeIf { it.isNotBlank() }
+                ?: centerNamesToJson(parseCenterNames(null)))
+        )
+    }
+
+    /**
+     * Sustituye todos los datos por los de una copia ya validada, en una
+     * sola edición del DataStore. Una clave ausente en la copia se borra
+     * (la app vuelve a su valor por defecto en esa clave) y la legacy
+     * `assignments` se elimina para que no resucite como migración.
+     */
+    suspend fun applyBackupData(data: Map<String, String>) {
+        context.dataStore.edit { prefs ->
+            for ((name, key) in backupKeys()) {
+                val value = data[name]
+                if (value == null) prefs.remove(key) else prefs[key] = value
+            }
+            prefs.remove(assignmentsKey)
         }
     }
 }

@@ -70,6 +70,8 @@ dependencies {
     // Capturas visuales en CI (Roborazzi + Robolectric, sin emulador).
     testImplementation(composeBom)
     testImplementation("junit:junit:4.13.2")
+    // org.json real en tests JVM (el android.jar de unit tests lo trae stub).
+    testImplementation("org.json:json:20240303")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")

@@ -2,11 +2,14 @@ package com.lrhsoft.shifterclone.ui.screens
 
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lrhsoft.shifterclone.alarm.AlarmScheduler
 import com.lrhsoft.shifterclone.alarm.PlannedShiftAlarm
 import com.lrhsoft.shifterclone.alarm.ShiftAlarmLogic
+import com.lrhsoft.shifterclone.data.BackupLogic
 import com.lrhsoft.shifterclone.data.PayrollCalculator
 import com.lrhsoft.shifterclone.data.ShiftRepository
 import com.lrhsoft.shifterclone.data.StatsCalculator
@@ -31,7 +34,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.io.File
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class EditMode { VIEW, PAINT, EDIT }
 enum class TopTab { MONTH, YEAR, SUMMARY }
@@ -610,6 +617,188 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         } catch (e: Exception) {
             _exportMessage.value = "Error al crear .ics: ${e.message}"
             null
+        }
+    }
+
+    // --- Copia de seguridad (opción A, ver BackupLogic) -----------------
+
+    /** Vista previa pendiente de confirmar: copia validada + conteos. */
+    data class BackupPreview(
+        val backup: BackupLogic.Backup,
+        val currentCounts: BackupLogic.Counts,
+        val isPreviousRestore: Boolean
+    )
+
+    private val _showBackup = MutableStateFlow(false)
+    val showBackup: StateFlow<Boolean> = _showBackup
+    private val _backupCurrentCounts = MutableStateFlow<BackupLogic.Counts?>(null)
+    val backupCurrentCounts: StateFlow<BackupLogic.Counts?> = _backupCurrentCounts
+    private val _previousBackupLabel = MutableStateFlow<String?>(null)
+    val previousBackupLabel: StateFlow<String?> = _previousBackupLabel
+    private val _backupMessage = MutableStateFlow<String?>(null)
+    val backupMessage: StateFlow<String?> = _backupMessage
+    private val _backupError = MutableStateFlow<String?>(null)
+    val backupError: StateFlow<String?> = _backupError
+    private val _backupPreview = MutableStateFlow<BackupPreview?>(null)
+    val backupPreview: StateFlow<BackupPreview?> = _backupPreview
+
+    private fun previousBackupFile(): File =
+        File(getApplication<Application>().filesDir, "backup-previo.json")
+
+    fun openBackup() {
+        _backupMessage.value = null
+        _backupError.value = null
+        _showBackup.value = true
+        viewModelScope.launch { refreshBackupInfo() }
+    }
+
+    fun dismissBackup() {
+        _showBackup.value = false
+        _backupPreview.value = null
+    }
+
+    private suspend fun refreshBackupInfo() {
+        _backupCurrentCounts.value =
+            BackupLogic.countsOf(repo.snapshotBackupData())
+        val previous = readPreviousBackup()
+        _previousBackupLabel.value = previous?.let { formatExportedAt(it.exportedAt) }
+    }
+
+    private fun readPreviousBackup(): BackupLogic.Backup? {
+        val file = previousBackupFile()
+        if (!file.exists()) return null
+        val text = runCatching { file.readText() }.getOrNull() ?: return null
+        return (BackupLogic.parse(text) as? BackupLogic.ParseResult.Ok)?.backup
+    }
+
+    private fun nowStamp(): String =
+        LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+
+    /** Fecha legible de una copia: «16 de diciembre de 2026, 15:30». */
+    fun formatExportedAt(exportedAt: String): String = try {
+        LocalDateTime.parse(exportedAt).format(
+            DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, HH:mm", Locale("es", "ES"))
+        )
+    } catch (e: Exception) {
+        exportedAt.ifBlank { "fecha desconocida" }
+    }
+
+    /** Genera el fichero de copia y devuelve el Intent para compartirlo. */
+    fun buildBackupShareIntent(onReady: (Intent?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                val envelope = BackupLogic.buildEnvelope(
+                    repo.snapshotBackupData(), nowStamp()
+                )
+                val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+                val fileName = "txandaka-backup-${LocalDate.now()}.json"
+                val file = File(dir, fileName)
+                file.writeText(envelope)
+                val uri = FileProvider.getUriForFile(
+                    app, "${app.packageName}.fileprovider", file
+                )
+                onReady(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "Copia de seguridad Txandaka")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                )
+            } catch (e: Exception) {
+                _backupError.value = "No se pudo crear la copia: ${e.message}"
+                onReady(null)
+            }
+        }
+    }
+
+    /** Lee y valida el fichero elegido; si vale, deja la vista previa. */
+    fun onBackupFilePicked(uri: Uri) {
+        viewModelScope.launch {
+            _backupError.value = null
+            _backupMessage.value = null
+            val text = try {
+                getApplication<Application>().contentResolver
+                    .openInputStream(uri)?.bufferedReader()?.readText()
+            } catch (e: Exception) {
+                null
+            }
+            if (text == null) {
+                _backupError.value = "No se pudo leer ese fichero."
+                return@launch
+            }
+            when (val result = BackupLogic.parse(text)) {
+                is BackupLogic.ParseResult.Error ->
+                    _backupError.value = result.message
+                is BackupLogic.ParseResult.Ok -> _backupPreview.value = BackupPreview(
+                    backup = result.backup,
+                    currentCounts = BackupLogic.countsOf(repo.snapshotBackupData()),
+                    isPreviousRestore = false
+                )
+            }
+        }
+    }
+
+    /** Vista previa de la copia previa automática, para deshacer. */
+    fun requestRestorePrevious() {
+        viewModelScope.launch {
+            _backupError.value = null
+            _backupMessage.value = null
+            val previous = readPreviousBackup()
+            if (previous == null) {
+                _backupError.value = "No hay copia previa guardada."
+                refreshBackupInfo()
+                return@launch
+            }
+            _backupPreview.value = BackupPreview(
+                backup = previous,
+                currentCounts = BackupLogic.countsOf(repo.snapshotBackupData()),
+                isPreviousRestore = true
+            )
+        }
+    }
+
+    fun cancelBackupPreview() { _backupPreview.value = null }
+
+    /**
+     * Aplica la copia de la vista previa. Antes guarda lo actual como
+     * copia previa (si se está restaurando la previa, se intercambian:
+     * lo actual pasa a ser la previa, para poder deshacer también eso).
+     * Después: alarmas de notas y de turno y widgets al día.
+     */
+    fun confirmBackupImport() {
+        val preview = _backupPreview.value ?: return
+        viewModelScope.launch {
+            try {
+                val oldNoteKeys = repo.notesFlow.first().keys
+                val currentEnvelope = BackupLogic.buildEnvelope(
+                    repo.snapshotBackupData(), nowStamp()
+                )
+                previousBackupFile().writeText(currentEnvelope)
+                repo.applyBackupData(preview.backup.data)
+                // Alarmas de notas: fuera las que ya no existen, y las
+                // nuevas programadas. Las de turno se resincronizan solas
+                // cancelando las obsoletas (ver resyncShiftAlarms).
+                val newNotes = repo.notesFlow.first()
+                (oldNoteKeys - newNotes.keys).forEach { alarmScheduler.cancel(it) }
+                alarmScheduler.rescheduleAll(newNotes.values)
+                syncAfterChange()
+                _backupPreview.value = null
+                _backupError.value = null
+                _backupMessage.value = if (preview.isPreviousRestore) {
+                    "Copia previa restaurada. Lo que tenías queda guardado " +
+                        "como copia previa, por si quieres volver."
+                } else {
+                    "Copia importada. Lo que tenías antes queda guardado " +
+                        "como copia previa, por si quieres deshacerlo."
+                }
+                refreshBackupInfo()
+            } catch (e: Exception) {
+                _backupError.value =
+                    "No se pudo importar la copia: ${e.message}. " +
+                        "Tus datos no se han tocado."
+            }
         }
     }
 }
