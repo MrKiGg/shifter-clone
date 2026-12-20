@@ -10,7 +10,9 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Upload
@@ -91,6 +94,7 @@ import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.ui.components.ApplyPatternDialog
 import com.lrhsoft.shifterclone.ui.components.BackupPreviewContent
 import com.lrhsoft.shifterclone.ui.components.BackupSheet
+import com.lrhsoft.shifterclone.ui.components.CarteleraImportSheet
 import com.lrhsoft.shifterclone.ui.components.CentersPickerSheet
 import com.lrhsoft.shifterclone.ui.components.ContractsSheet
 import com.lrhsoft.shifterclone.ui.components.DayDetailSheet
@@ -298,6 +302,25 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) viewModel.onBackupFilePicked(uri)
     }
+    // --- Importar cartelera desde foto: galería sin permisos y
+    // cámara delegada a la app de cámara (sin permiso CAMERA) ---
+    val showCartelera by viewModel.showCartelera.collectAsState()
+    val carteleraLoading by viewModel.carteleraLoading.collectAsState()
+    val carteleraError by viewModel.carteleraError.collectAsState()
+    val carteleraPreview by viewModel.carteleraPreview.collectAsState()
+    val showCarteleraConfirmBar by viewModel.showCarteleraConfirmBar.collectAsState()
+    val carteleraGalleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) viewModel.onCarteleraImagePicked(uri)
+    }
+    var carteleraPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    val carteleraCameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = carteleraPhotoUri
+        if (success && uri != null) viewModel.onCarteleraImagePicked(uri)
+    }
     LaunchedEffect(state.showExport) {
         if (state.showExport) {
             hasCalendarPermission = calendarPermissionGranted()
@@ -358,6 +381,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 onStats = { viewModel.openStats() },
                 onExport = { viewModel.openExport() },
                 onBackup = { viewModel.openBackup() },
+                onImportCartelera = { viewModel.openCartelera() },
                 onShareMonth = {
                     if (!monthTransition.isActive) {
                         shareMonthRequest = ShareMonthRequest(
@@ -419,6 +443,13 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 PatternApplyConfirmBar(
                     onAccept = { viewModel.acceptPatternApply() },
                     onUndo = { viewModel.undoPatternApply() }
+                )
+            }
+            if (showCarteleraConfirmBar) {
+                PatternApplyConfirmBar(
+                    text = "Cartelera aplicada",
+                    onAccept = { viewModel.acceptCarteleraApply() },
+                    onUndo = { viewModel.undoCarteleraApply() }
                 )
             }
             when (state.topTab) {
@@ -642,6 +673,46 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             onDismiss = { viewModel.dismissBackup() }
         )
     }
+    if (showCartelera) {
+        CarteleraImportSheet(
+            loading = carteleraLoading,
+            errorMessage = carteleraError,
+            preview = carteleraPreview,
+            shifts = state.shifts,
+            onPickGallery = {
+                carteleraGalleryLauncher.launch(
+                    PickVisualMediaRequest(
+                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            },
+            onTakePhoto = {
+                try {
+                    val dir = java.io.File(context.cacheDir, "cartelera")
+                        .apply { mkdirs() }
+                    val file = java.io.File(dir, "cartelera-foto.jpg")
+                    val uri = FileProvider.getUriForFile(
+                        context, "${context.packageName}.fileprovider", file
+                    )
+                    carteleraPhotoUri = uri
+                    carteleraCameraLauncher.launch(uri)
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        "No se pudo abrir la cámara: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
+            onCycleDay = { viewModel.cycleCarteleraDay(it) },
+            onConfirm = {
+                if (state.shifts.any { it.autoAlarm }) ensureAlarmPermissions()
+                viewModel.confirmCartelera()
+            },
+            onCancelPreview = { viewModel.cancelCarteleraPreview() },
+            onDismiss = { viewModel.dismissCartelera() }
+        )
+    }
     backupPreview?.let { preview ->
         AlertDialog(
             shape = RoundedCornerShape(24.dp),
@@ -804,6 +875,7 @@ internal fun TxandakaHeader(
     onStats: () -> Unit,
     onExport: () -> Unit,
     onBackup: () -> Unit = {},
+    onImportCartelera: () -> Unit = {},
     onShareMonth: () -> Unit = {},
     onToday: () -> Unit,
     modifier: Modifier = Modifier
@@ -891,6 +963,11 @@ internal fun TxandakaHeader(
                         text = { Text("Copia de seguridad") },
                         leadingIcon = { Icon(Icons.Default.Backup, contentDescription = null) },
                         onClick = { menuExpanded = false; onBackup() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Importar cartelera desde foto") },
+                        leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
+                        onClick = { menuExpanded = false; onImportCartelera() }
                     )
                     DropdownMenuItem(
                         text = { Text("Compartir mes como imagen") },
@@ -1006,7 +1083,8 @@ private fun todaySubtitle(state: CalendarUiState, today: LocalDate = LocalDate.n
 @Composable
 internal fun PatternApplyConfirmBar(
     onAccept: () -> Unit,
-    onUndo: () -> Unit
+    onUndo: () -> Unit,
+    text: String = "Patrón aplicado"
 ) {
     val extra = LocalTxandakaColors.current
     Row(
@@ -1020,7 +1098,7 @@ internal fun PatternApplyConfirmBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            "Patrón aplicado",
+            text,
             color = extra.onHeader,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,

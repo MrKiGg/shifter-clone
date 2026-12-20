@@ -61,6 +61,11 @@ dependencies {
 
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
+    // OCR en el dispositivo para importar la cartelera desde foto.
+    // Variante bundled: el modelo viaja en el APK (engorda unos MB,
+    // ver PR) y la foto no sale del móvil ni necesita red.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lrhsoft.shifterclone.model.CeladorCategory
@@ -33,6 +34,10 @@ class ShiftRepository(private val context: Context) {
     private val selectedCenterKey = stringPreferencesKey("selected_center")
     private val assignmentsByCenterKey = stringPreferencesKey("assignments_by_center")
     private val centerNamesKey = stringPreferencesKey("center_names")
+    // El turno BT por defecto se añade una sola vez a instalaciones
+    // que ya existían; con el flag puesto no resucita si se borra.
+    // No viaja en la copia de seguridad: es estado de esta instalación.
+    private val btDefaultAddedKey = booleanPreferencesKey("bt_default_added")
 
     val shiftsFlow: Flow<List<Shift>> = context.dataStore.data.map { prefs ->
         val json = prefs[shiftsKey] ?: return@map Shift.DEFAULT_SHIFTS
@@ -41,8 +46,23 @@ class ShiftRepository(private val context: Context) {
 
     suspend fun ensureDefaults() {
         context.dataStore.edit { prefs ->
-            if (prefs[shiftsKey].isNullOrBlank()) {
+            val json = prefs[shiftsKey]
+            if (json.isNullOrBlank()) {
+                // Instalación nueva: los de fábrica ya traen BT.
                 prefs[shiftsKey] = shiftsToJson(Shift.DEFAULT_SHIFTS)
+                prefs[btDefaultAddedKey] = true
+            } else {
+                val current = parseShifts(json)
+                if (current.isNotEmpty()) {
+                    val outcome = DefaultShiftMigration.ensureBt(
+                        current,
+                        alreadyAdded = prefs[btDefaultAddedKey] == true
+                    )
+                    if (outcome.shifts != current) {
+                        prefs[shiftsKey] = shiftsToJson(outcome.shifts)
+                    }
+                    if (outcome.markAdded) prefs[btDefaultAddedKey] = true
+                }
             }
         }
     }

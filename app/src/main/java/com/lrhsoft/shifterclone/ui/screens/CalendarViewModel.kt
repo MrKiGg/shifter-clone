@@ -10,6 +10,8 @@ import com.lrhsoft.shifterclone.alarm.AlarmScheduler
 import com.lrhsoft.shifterclone.alarm.PlannedShiftAlarm
 import com.lrhsoft.shifterclone.alarm.ShiftAlarmLogic
 import com.lrhsoft.shifterclone.data.BackupLogic
+import com.lrhsoft.shifterclone.data.CarteleraOcr
+import com.lrhsoft.shifterclone.data.CarteleraParser
 import com.lrhsoft.shifterclone.data.PayrollCalculator
 import com.lrhsoft.shifterclone.data.ShiftRepository
 import com.lrhsoft.shifterclone.data.StatsCalculator
@@ -23,6 +25,7 @@ import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.model.StatsSummary
 import com.lrhsoft.shifterclone.model.UserProfile
 import com.lrhsoft.shifterclone.model.WorkContract
+import com.lrhsoft.shifterclone.ui.components.CarteleraPreviewState
 import com.lrhsoft.shifterclone.ui.components.ExportRange
 import com.lrhsoft.shifterclone.ui.components.StatsPeriod
 import com.lrhsoft.shifterclone.widget.WidgetUpdater
@@ -763,6 +766,155 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun cancelBackupPreview() { _backupPreview.value = null }
 
+    // --- Importar cartelera desde foto (ver CarteleraParser) -----------
+
+    private val _showCartelera = MutableStateFlow(false)
+    val showCartelera: StateFlow<Boolean> = _showCartelera
+    private val _carteleraLoading = MutableStateFlow(false)
+    val carteleraLoading: StateFlow<Boolean> = _carteleraLoading
+    private val _carteleraError = MutableStateFlow<String?>(null)
+    val carteleraError: StateFlow<String?> = _carteleraError
+    private val _carteleraPreview = MutableStateFlow<CarteleraPreviewState?>(null)
+    val carteleraPreview: StateFlow<CarteleraPreviewState?> = _carteleraPreview
+    private val _showCarteleraConfirmBar = MutableStateFlow(false)
+    val showCarteleraConfirmBar: StateFlow<Boolean> = _showCarteleraConfirmBar
+    private val _carteleraUndo = MutableStateFlow<Pair<String, Map<String, List<String>>>?>(null)
+
+    fun openCartelera() {
+        _carteleraError.value = null
+        _carteleraPreview.value = null
+        _showCartelera.value = true
+    }
+
+    fun dismissCartelera() {
+        if (_carteleraLoading.value) return
+        _showCartelera.value = false
+        _carteleraPreview.value = null
+        _carteleraError.value = null
+    }
+
+    /** OCR en el móvil + parser: éxito deja la previa, error avisa. */
+    fun onCarteleraImagePicked(uri: Uri) {
+        viewModelScope.launch {
+            _carteleraLoading.value = true
+            _carteleraError.value = null
+            try {
+                val elements = CarteleraOcr.recognize(getApplication(), uri)
+                when (val result = CarteleraParser.parse(elements)) {
+                    is CarteleraParser.Result.Error ->
+                        _carteleraError.value = result.message
+                    is CarteleraParser.Result.Ok ->
+                        _carteleraPreview.value = CarteleraPreviewState(
+                            yearMonth = result.parsed.yearMonth,
+                            center = uiState.value.selectedCenter,
+                            cells = result.parsed.cells
+                        )
+                }
+            } catch (e: Exception) {
+                _carteleraError.value =
+                    "No se pudo leer esa foto (${e.message}). " +
+                        "Prueba con otra imagen de la cartelera."
+            } finally {
+                _carteleraLoading.value = false
+            }
+        }
+    }
+
+    /** Tocar un día de la previa cicla M → Tarde → BT → Libre → vacío. */
+    fun cycleCarteleraDay(day: Int) {
+        val preview = _carteleraPreview.value ?: return
+        _carteleraPreview.value = preview.copy(
+            cells = preview.cells.map { cell ->
+                if (cell.day != day) cell
+                else cell.copy(
+                    code = CarteleraParser.nextCode(cell.code),
+                    doubtful = false
+                )
+            }
+        )
+    }
+
+    fun cancelCarteleraPreview() { _carteleraPreview.value = null }
+
+    /**
+     * Pinta el mes de la previa en su centro, sustituyendo esos días
+     * (vacío = sin turno). Crea antes el turno que falte desde su
+     * plantilla, guarda snapshot para deshacer y resincroniza
+     * alarmas de turno y widgets.
+     */
+    fun confirmCartelera() {
+        val preview = _carteleraPreview.value ?: return
+        viewModelScope.launch {
+            try {
+                var shifts = repo.shiftsFlow.first()
+                val needed = preview.cells.mapNotNull { it.code }.distinct()
+                val missing = needed.filter {
+                    CarteleraParser.resolveShift(it, shifts) == null
+                }
+                if (missing.isNotEmpty()) {
+                    val created = missing.map { code ->
+                        val template = CarteleraParser.defaultShiftFor(code)
+                        if (shifts.any { it.id == template.id }) {
+                            template.copy(id = java.util.UUID.randomUUID().toString())
+                        } else {
+                            template
+                        }
+                    }
+                    shifts = shifts + created
+                    repo.saveShifts(shifts)
+                }
+                val ym = preview.yearMonth
+                val current = repo.assignmentsByCenterFlow.first()[preview.center]
+                    ?: emptyMap()
+                val snapshot = preview.cells.associate { cell ->
+                    val key = DayAssignment.key(ym.year, ym.monthValue, cell.day)
+                    key to (current[key]?.shiftIds ?: emptyList())
+                }
+                val updates = preview.cells.associate { cell ->
+                    val shiftId = cell.code?.let {
+                        CarteleraParser.resolveShift(it, shifts)?.id
+                    }
+                    Triple(ym.year, ym.monthValue, cell.day) to
+                        (shiftId?.let { listOf(it) } ?: emptyList())
+                }
+                repo.applyBulk(updates, center = preview.center)
+                _carteleraUndo.value = preview.center to snapshot
+                _showCarteleraConfirmBar.value = true
+                _carteleraPreview.value = null
+                _showCartelera.value = false
+                _currentMonth.value = ym
+                _topTab.value = TopTab.MONTH
+                syncAfterChange()
+            } catch (e: Exception) {
+                _carteleraError.value =
+                    "No se pudo pintar la cartelera: ${e.message}. " +
+                        "Tus días no se han tocado."
+                _carteleraPreview.value = null
+            }
+        }
+    }
+
+    fun acceptCarteleraApply() {
+        _carteleraUndo.value = null
+        _showCarteleraConfirmBar.value = false
+    }
+
+    fun undoCarteleraApply() {
+        val undo = _carteleraUndo.value
+        _carteleraUndo.value = null
+        _showCarteleraConfirmBar.value = false
+        if (undo == null) return
+        val (center, snapshot) = undo
+        viewModelScope.launch {
+            val updates = snapshot.mapKeys { (key, _) ->
+                val parts = key.split("-")
+                Triple(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
+            }
+            repo.applyBulk(updates, center = center)
+            syncAfterChange()
+        }
+    }
+
     /**
      * Aplica la copia de la vista previa. Antes guarda lo actual como
      * copia previa (si se está restaurando la previa, se intercambian:
@@ -779,6 +931,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 )
                 previousBackupFile().writeText(currentEnvelope)
                 repo.applyBackupData(preview.backup.data)
+                // Una copia antigua puede no traer BT: se añade una
+                // sola vez si esta instalación aún no lo había hecho.
+                repo.ensureDefaults()
                 // Alarmas de notas: fuera las que ya no existen, y las
                 // nuevas programadas. Las de turno se resincronizan solas
                 // cancelando las obsoletas (ver resyncShiftAlarms).

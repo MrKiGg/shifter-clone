@@ -78,6 +78,18 @@ data class Shift(
                 alarmMinute = 0
             ),
             Shift(
+                id = "default-bt",
+                name = "BT",
+                abbreviation = "BT",
+                // Morado: se distingue de Mañana (verde) y Tarde (naranja).
+                color = 0xFF8E24AA,
+                startHour = 7, startMinute = 30,
+                endHour = 14, endMinute = 30,
+                hourlyRate = 12.0
+                // Sin alarma automática por defecto: se activa en el
+                // editor si se quiere, como el resto de opciones.
+            ),
+            Shift(
                 id = "default-noche",
                 name = "Noche",
                 abbreviation = "N",
