@@ -9,8 +9,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -100,20 +98,3 @@ jobs:
           name: screenshots
           path: app/src/test/snapshots/*.png
           if-no-files-found: ignore
-
-      # TEMPORAL (se revierte tras descargar): publica APK y captura
-      # en una rama huérfana legible por git, porque la descarga de
-      # artefactos de Actions exige sesión web.
-      - name: Publish artifacts to temp branch
-        if: github.head_ref == 'feat/import-cartelera-foto'
-        run: |
-          mkdir -p /tmp/ci-artifacts
-          cp app/build/outputs/apk/debug/*.apk /tmp/ci-artifacts/
-          cp app/src/test/snapshots/cartelera_preview.png /tmp/ci-artifacts/ || true
-          cd /tmp/ci-artifacts
-          git init -q -b ci-cartelera-artifacts
-          git config user.name "Miku CI"
-          git config user.email "miku@users.noreply.github.com"
-          git add -A
-          git commit -q -m "ci artifacts cartelera (temporal)"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/MrKiGg/shifter-clone.git" ci-cartelera-artifacts
