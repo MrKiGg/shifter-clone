@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -350,20 +351,6 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 titleNext = monthTitle(monthTransition.baseMonth.plusMonths(1)),
                 titlePrevious = monthTitle(monthTransition.baseMonth.minusMonths(1)),
                 onCenterClick = { viewModel.openCentersPicker() },
-                onPrevious = {
-                    if (state.topTab == TopTab.MONTH) {
-                        animateMonth(-1)
-                    } else {
-                        viewModel.previousYearView()
-                    }
-                },
-                onNext = {
-                    if (state.topTab == TopTab.MONTH) {
-                        animateMonth(1)
-                    } else {
-                        viewModel.nextYearView()
-                    }
-                },
                 onProfile = { viewModel.openProfile() },
                 onContracts = { viewModel.openContracts() },
                 onStats = { viewModel.openStats() },
@@ -385,7 +372,11 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             )
         },
         bottomBar = {
-            if (state.topTab == TopTab.MONTH) Column {
+            // enableEdgeToEdge: sin este padding la barra de
+            // navegación de Android (atrás/inicio/recientes) tapa
+            // los botones inferiores y no se pueden pulsar.
+            Column(modifier = Modifier.navigationBarsPadding()) {
+              if (state.topTab == TopTab.MONTH) {
                 if (state.editMode == EditMode.PAINT) {
                     PaintPaletteBar(
                         shifts = state.shifts,
@@ -413,13 +404,28 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                     onPattern = { viewModel.openPatternBuilder() },
                     onShifts = { viewModel.openShiftsManager() }
                 )
+              }
             }
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             TopTabBar(
                 selected = state.topTab,
-                onSelect = { viewModel.setTopTab(it) }
+                onSelect = { viewModel.setTopTab(it) },
+                onPrevious = {
+                    if (state.topTab == TopTab.MONTH) {
+                        animateMonth(-1)
+                    } else {
+                        viewModel.previousYearView()
+                    }
+                },
+                onNext = {
+                    if (state.topTab == TopTab.MONTH) {
+                        animateMonth(1)
+                    } else {
+                        viewModel.nextYearView()
+                    }
+                }
             )
             if (state.patternAwaitingStart) {
                 PatternPickStartBanner(
@@ -835,8 +841,6 @@ internal fun TxandakaHeader(
     titleNext: String = title,
     titlePrevious: String = title,
     onCenterClick: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
     onProfile: () -> Unit,
     onContracts: () -> Unit,
     onStats: () -> Unit,
@@ -1008,20 +1012,6 @@ internal fun TxandakaHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            }
-            IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "Anterior",
-                    tint = extra.onHeader
-                )
-            }
-            IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Siguiente",
-                    tint = extra.onHeader
-                )
             }
         }
     }

@@ -186,8 +186,6 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
             titleNext = "Enero 2027",
             titlePrevious = "Noviembre 2026",
             onCenterClick = {},
-            onPrevious = {},
-            onNext = {},
             onProfile = {},
             onContracts = {},
             onStats = {},
@@ -196,7 +194,9 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
         )
         TopTabBar(
             selected = TopTab.MONTH,
-            onSelect = {}
+            onSelect = {},
+            onPrevious = {},
+            onNext = {}
         )
         @Composable
         fun grid(yearMonth: YearMonth) {
