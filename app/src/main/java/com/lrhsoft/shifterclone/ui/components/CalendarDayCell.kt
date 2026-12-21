@@ -69,6 +69,9 @@ fun CalendarDayCell(
     isHoliday: Boolean = false,
     dateLabel: String? = null,
     shifts: List<Shift>,
+    // false solo en la imagen compartida, que mantiene el diseño
+    // anterior (vecinos sin turno y esquinas más redondeadas).
+    compact: Boolean = true,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -76,23 +79,25 @@ fun CalendarDayCell(
     val extra = LocalTxandakaColors.current
     val dark = extra.darkTheme
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
-    val visibleShifts = if (isCurrentMonth) shifts.take(2) else emptyList()
+    val shape = RoundedCornerShape(if (compact) 7.dp else 12.dp)
+    // Vecinos visibles: muestran su turno atenuado y se pueden
+    // pintar/editar sin saltar de mes (decisión de Jefe, 2026-12-21).
+    val visibleShifts = shifts.take(2)
     val note = noteText?.trim()?.takeIf { it.isNotEmpty() }
     val showNote = note != null
-    val showNoteDot = !showNote && isCurrentMonth && hasNote
-    val showAlarm = isCurrentMonth && hasAlarm
+    val showNoteDot = !showNote && hasNote
+    val showAlarm = hasAlarm
 
     val description = buildString {
         append(dateLabel ?: dayNumber?.toString().orEmpty())
         if (isToday) append(", hoy")
-        if (isHoliday && isCurrentMonth) append(", festivo")
+        if (isHoliday) append(", festivo")
         if (visibleShifts.isNotEmpty()) {
             append(", ")
             append(visibleShifts.joinToString(" y ") { it.name })
         }
         if (note != null) append(", nota: $note")
-        else if (hasNote && isCurrentMonth) append(", con nota")
+        else if (hasNote) append(", con nota")
         if (showAlarm) append(", con alarma")
         if (!isCurrentMonth) append(", fuera del mes")
     }
@@ -120,8 +125,8 @@ fun CalendarDayCell(
             .clip(shape)
             .background(
                 when {
-                    !isCurrentMonth -> scheme.surfaceVariant.copy(alpha = 0.45f)
                     visibleShifts.size == 1 -> shiftTint(visibleShifts.first().toComposeColor(), dark)
+                    !isCurrentMonth -> scheme.surfaceVariant.copy(alpha = 0.45f)
                     visibleShifts.size >= 2 -> scheme.surface
                     isInActiveContract -> extra.contractBanner.copy(alpha = 0.35f)
                     else -> scheme.surface
@@ -129,7 +134,7 @@ fun CalendarDayCell(
             )
             .border(borderWidth, borderColor, shape)
             .combinedClickable(
-                enabled = dayNumber != null && isCurrentMonth,
+                enabled = dayNumber != null,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -158,6 +163,16 @@ fun CalendarDayCell(
             )
         }
 
+        if (!isCurrentMonth && visibleShifts.isNotEmpty()) {
+            // Velo sobre el tinte del vecino: se lee su turno, pero
+            // queda fuera del bloque del mes.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scheme.surface.copy(alpha = 0.42f))
+            )
+        }
+
         if (note != null) {
             // Capa de nota estilo Shifter: casi toda la celda, fondo de
             // superficie semitransparente para que el tinte y la barra
@@ -165,14 +180,14 @@ fun CalendarDayCell(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(3.dp)
+                    .padding(if (compact) 2.dp else 3.dp)
                     .alpha(if (isCurrentMonth) 1f else 0.55f)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(if (compact) 5.dp else 9.dp))
                     .background(scheme.surface.copy(alpha = if (dark) 0.58f else 0.55f))
                     .border(
                         1.dp,
                         scheme.outlineVariant.copy(alpha = 0.55f),
-                        RoundedCornerShape(9.dp)
+                        RoundedCornerShape(if (compact) 5.dp else 9.dp)
                     )
             ) {
                 Icon(
@@ -200,7 +215,7 @@ fun CalendarDayCell(
                         .padding(
                             start = 6.dp,
                             // Hoy: texto bajo la pastilla del número.
-                            top = if (isToday && isCurrentMonth) 28.dp else 17.dp,
+                            top = if (isToday) 28.dp else 17.dp,
                             // Dos turnos: hueco a la derecha para
                             // las abreviaturas de cada mitad.
                             end = if (visibleShifts.size >= 2) 17.dp else 4.dp,
@@ -224,6 +239,7 @@ fun CalendarDayCell(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 10.dp, bottom = 6.dp, end = 14.dp)
+                    .alpha(if (isCurrentMonth) 1f else 0.6f)
             )
         } else if (visibleShifts.size >= 2 && showNote) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -245,7 +261,7 @@ fun CalendarDayCell(
             }
         }
 
-        if (isInRange && isCurrentMonth) {
+        if (isInRange) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -268,7 +284,7 @@ fun CalendarDayCell(
         }
 
         if (dayNumber != null) {
-            if (isToday && isCurrentMonth) {
+            if (isToday) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -290,7 +306,7 @@ fun CalendarDayCell(
                 Text(
                     text = dayNumber.toString(),
                     fontSize = 12.sp,
-                    fontWeight = if (isHoliday && isCurrentMonth) {
+                    fontWeight = if (isHoliday) {
                         FontWeight.Bold
                     } else {
                         FontWeight.Medium

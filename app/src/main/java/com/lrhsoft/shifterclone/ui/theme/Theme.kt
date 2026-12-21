@@ -170,9 +170,9 @@ private val TxandakaShapes = Shapes(
  */
 fun shiftTint(color: Color, darkTheme: Boolean): Color =
     if (darkTheme) {
-        lerp(TxandakaColors.SurfaceDark, color, 0.32f)
+        lerp(TxandakaColors.SurfaceDark, color, 0.42f)
     } else {
-        lerp(Color.White, color, 0.18f)
+        lerp(Color.White, color, 0.30f)
     }
 
 /**

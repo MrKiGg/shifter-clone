@@ -152,7 +152,7 @@ fun MonthPane(
             MonthGrid(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 4.dp),
                 yearMonth = yearMonth,
                 assignments = state.assignments,
                 shifts = state.shifts,
@@ -205,6 +205,9 @@ internal fun MonthGrid(
     // false al compartir el mes como imagen: la nota es personal y
     // solo queda el punto ámbar, sin texto ni icono de alarma.
     showNoteText: Boolean = true,
+    // false al compartir como imagen: vecinos sin turno, márgenes
+    // y huecos del diseño anterior.
+    compact: Boolean = true,
     onDayClick: (Int, Int, Int) -> Unit,
     onDayLongClick: (Int, Int, Int) -> Unit,
     modifier: Modifier = Modifier
@@ -247,12 +250,12 @@ internal fun MonthGrid(
     val weekDays = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
     val locale = Locale("es", "ES")
 
-    Column(modifier = modifier.padding(horizontal = 14.dp)) {
+    Column(modifier = modifier.padding(horizontal = if (compact) 5.dp else 14.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(top = if (compact) 4.dp else 8.dp, bottom = if (compact) 2.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
         ) {
             weekDays.forEachIndexed { index, day ->
                 Text(
@@ -260,7 +263,7 @@ internal fun MonthGrid(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
+                    fontSize = if (compact) 9.5.sp else 10.sp,
                     letterSpacing = 1.sp,
                     color = if (index >= 5) {
                         LocalTxandakaColors.current.holiday
@@ -276,24 +279,26 @@ internal fun MonthGrid(
                 .fillMaxWidth()
         ) {
             Column(
-                // 4dp de aire para que el contorno del mes no se recorte.
+                // Aire mínimo para que el contorno del mes no se recorte.
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(if (compact) 2.dp else 4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
             ) {
                 weeks.forEach { week ->
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
                     ) {
                         week.forEach { date ->
                             val inMonth = date.year == yearMonth.year &&
                                 date.month == yearMonth.month
                             val key = "${date.year}-${date.monthValue}-${date.dayOfMonth}"
-                            val dayShifts = if (inMonth) {
+                            // Vecinos con su turno visible (atenuado en
+                            // la celda); en la imagen compartida, no.
+                            val dayShifts = if (inMonth || compact) {
                                 assignments[key]?.shiftIds
                                     ?.mapNotNull { shiftMap[it] }
                                     .orEmpty()
@@ -304,7 +309,7 @@ internal fun MonthGrid(
                             val isInRange = selectedRange?.contains(date) == true
                             val isEndpoint = date == selectedRange?.start ||
                                 date == selectedRange?.end
-                            val inActiveContract = showContractHighlight && inMonth &&
+                            val inActiveContract = showContractHighlight &&
                                 activeContract?.contains(date) == true
                             Box(
                                 modifier = Modifier
@@ -325,13 +330,17 @@ internal fun MonthGrid(
                                     } else {
                                         null
                                     },
-                                    isHoliday = inMonth && date in holidays,
+                                    isHoliday = date in holidays,
                                     dateLabel = "${date.dayOfMonth} de " +
                                         date.month.getDisplayName(TextStyle.FULL, locale) +
                                         " de ${date.year}",
                                     shifts = dayShifts,
+                                    compact = compact,
+                                    // Pintar/editar también en vecinos,
+                                    // sin cambiar el mes mostrado: el
+                                    // ViewModel trabaja por fecha.
                                     onClick = {
-                                        if (inMonth) {
+                                        if (inMonth || compact) {
                                             onDayClick(
                                                 date.year,
                                                 date.monthValue,
@@ -340,7 +349,7 @@ internal fun MonthGrid(
                                         }
                                     },
                                     onLongClick = {
-                                        if (inMonth) {
+                                        if (inMonth || compact) {
                                             onDayLongClick(
                                                 date.year,
                                                 date.monthValue,
@@ -357,6 +366,8 @@ internal fun MonthGrid(
             MonthOutline(
                 weeks = weeks,
                 yearMonth = yearMonth,
+                gap = if (compact) 2.dp else 4.dp,
+                inset = if (compact) 2.dp else 4.dp,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -375,6 +386,8 @@ internal fun MonthGrid(
 private fun MonthOutline(
     weeks: List<List<LocalDate>>,
     yearMonth: YearMonth,
+    gap: androidx.compose.ui.unit.Dp = 4.dp,
+    inset: androidx.compose.ui.unit.Dp = 4.dp,
     modifier: Modifier = Modifier
 ) {
     val outlineColor = LocalTxandakaColors.current.monthOutline
@@ -392,8 +405,8 @@ private fun MonthOutline(
     Canvas(modifier = modifier) {
         val rows = weeks.size
         if (rows == 0) return@Canvas
-        val gap = 4.dp.toPx()
-        val inset = 4.dp.toPx()
+        val gap = gap.toPx()
+        val inset = inset.toPx()
         val pad = gap / 2f
         val cellWidth = (size.width - inset * 2 - gap * 6) / 7f
         val cellHeight = (size.height - inset * 2 - gap * (rows - 1)) / rows

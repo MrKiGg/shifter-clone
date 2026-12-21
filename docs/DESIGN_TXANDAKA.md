@@ -17,8 +17,14 @@ Sistema visual de la fase 1. La identidad sale del icono de la app:
 | Festivo | `#C62828` | `#EF9A9A` | Número del día festivo |
 | Nota | `#F9A825` | `#F9A825` | Icono de nota (y punto si la nota no tiene texto) |
 
-Formas: celda 12dp, tarjetas 16dp, pastillas 999dp. Separación de la
-rejilla del mes: 4dp, con 14dp de margen lateral.
+Formas: celda 7dp en la vista Mes compacta (12dp en la imagen
+compartida), tarjetas 16dp, pastillas 999dp. Separación de la
+rejilla del mes: 2dp, con 5dp de margen lateral (compacto tipo
+Shifter manteniendo índigo, decisión de Jefe el 2026-12-21 tras
+comparar capturas: cabecera baja con título y subtítulo en una
+columna, segmentado fino, rejilla casi a sangre, tinte de turno más
+presente y barra inferior propia de ~54dp en vez de NavigationBar).
+La imagen compartida mantiene el diseño anterior (14dp/4dp).
 
 ## Regla del contorno del mes
 
@@ -57,7 +63,12 @@ con el contorno del mes.
   abreviaturas se redibujan sobre la capa.
 - Rango seleccionado en modo Editar: velo índigo sobre la celda, más
   fuerte en los extremos.
-- Día fuera de mes: fondo atenuado, sin turno; la nota se muestra
+- Día fuera de mes: muestra su turno, nota, alarma y festivo
+  atenuados (velo sobre el tinte), fuera del contorno, y se puede
+  pintar y editar en el sitio sin saltar de mes (2026-12-21). El
+  rango de Editar y el inicio de patrón también aceptan vecinos:
+  el ViewModel trabaja por fecha, sin mirar el mes mostrado. La
+  nota se muestra
   atenuada si la hay.
 - Accesibilidad: cada celda anuncia fecha, hoy, festivo, turno(s),
   el texto de la nota y la alarma.

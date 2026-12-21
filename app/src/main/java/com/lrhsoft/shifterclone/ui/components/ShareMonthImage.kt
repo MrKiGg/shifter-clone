@@ -217,6 +217,7 @@ fun ShareMonthImageContent(request: ShareMonthRequest) {
                 selectedCenter = request.center,
                 today = request.today,
                 showNoteText = false,
+                compact = false,
                 onDayClick = { _, _, _ -> },
                 onDayLongClick = { _, _, _ -> }
             )

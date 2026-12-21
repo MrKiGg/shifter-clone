@@ -36,7 +36,7 @@ fun TopTabBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(scheme.surfaceVariant)
             .padding(3.dp),
@@ -59,14 +59,14 @@ fun TopTabBar(
                         this.selected = isSelected
                         contentDescription = label
                     }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
                     color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = 12.5.sp
                 )
             }
         }
