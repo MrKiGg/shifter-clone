@@ -17,8 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,9 +45,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * Importar cartelera desde foto: elegir galería/cámara y, tras el
- * OCR en el móvil, vista previa editable del Plan real antes de
- * pintar. Contenidos stateless para capturas de CI.
+ * Importar cartelera desde PDF: elegir el fichero y, tras leer su
+ * capa de texto en el móvil, vista previa editable del Plan real
+ * antes de pintar. Contenidos stateless para capturas de CI.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,8 +56,7 @@ fun CarteleraImportSheet(
     errorMessage: String?,
     preview: CarteleraPreviewState?,
     shifts: List<Shift>,
-    onPickGallery: () -> Unit,
-    onTakePhoto: () -> Unit,
+    onPickPdf: () -> Unit,
     onCycleDay: (Int) -> Unit,
     onConfirm: () -> Unit,
     onCancelPreview: () -> Unit,
@@ -71,8 +69,7 @@ fun CarteleraImportSheet(
             CarteleraSourceContent(
                 loading = loading,
                 errorMessage = errorMessage,
-                onPickGallery = onPickGallery,
-                onTakePhoto = onTakePhoto,
+                onPickPdf = onPickPdf,
                 onClose = onDismiss
             )
         } else {
@@ -98,15 +95,16 @@ data class CarteleraPreviewState(
      * si el usuario elige en la previa crear BT explícitamente.
      * Por defecto false: importar nunca resucita un BT borrado.
      */
-    val createMissingBt: Boolean = false
+    val createMissingBt: Boolean = false,
+    /** Aviso opcional de origen (p. ej. PDF con varios meses). */
+    val sourceNote: String? = null
 )
 
 @Composable
 fun CarteleraSourceContent(
     loading: Boolean,
     errorMessage: String?,
-    onPickGallery: () -> Unit,
-    onTakePhoto: () -> Unit,
+    onPickPdf: () -> Unit,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -118,17 +116,17 @@ fun CarteleraSourceContent(
             .padding(bottom = 32.dp)
     ) {
         TxandakaSheetHeader(
-            title = "Importar cartelera desde foto",
+            title = "Importar cartelera desde PDF",
             subtitle = "Solo se pinta la fila Plan real",
             onClose = onClose
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "Haz una foto de la cartelera o elige una de la galería. " +
-                "La lectura se hace en tu móvil, sin subir la foto a " +
-                "ningún servidor, y antes de pintar verás el mes entero " +
-                "para corregir lo que haga falta. M es Mañana, IG es " +
-                "Tarde, BT es el turno BT y D es descanso.",
+            text = "Elige el PDF de la cartelera. Se lee su texto en " +
+                "tu móvil, sin subirlo a ningún servidor, y antes de " +
+                "pintar verás el mes entero para corregir lo que haga " +
+                "falta. M es Mañana, IG es Tarde, BT es el turno BT " +
+                "y D es descanso.",
             fontSize = 13.sp,
             color = scheme.onSurfaceVariant
         )
@@ -145,23 +143,13 @@ fun CarteleraSourceContent(
             }
         } else {
             Button(
-                onClick = onPickGallery,
+                onClick = onPickPdf,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                Icon(Icons.Default.PictureAsPdf, contentDescription = null)
                 Spacer(Modifier.size(10.dp))
-                Text("Elegir foto de la galería", fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onTakePhoto,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.CameraAlt, contentDescription = null)
-                Spacer(Modifier.size(10.dp))
-                Text("Hacer foto con la cámara", fontWeight = FontWeight.Bold)
+                Text("Elegir PDF de la cartelera", fontWeight = FontWeight.Bold)
             }
         }
         if (errorMessage != null) {
@@ -214,6 +202,14 @@ fun CarteleraPreviewContent(
             onClose = onCancel
         )
         Spacer(Modifier.height(12.dp))
+        if (preview.sourceNote != null) {
+            Text(
+                text = preview.sourceNote,
+                fontSize = 13.sp,
+                color = scheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         Text(
             text = "Toca un día para cambiarlo: Mañana → Tarde → BT → " +
                 "Libre → vacío. Al confirmar se pinta este mes en " +

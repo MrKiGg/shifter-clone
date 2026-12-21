@@ -10,9 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
@@ -38,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Brush
@@ -50,7 +49,6 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Upload
@@ -75,7 +73,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -303,32 +300,17 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) viewModel.onBackupFilePicked(uri)
     }
-    // --- Importar cartelera desde foto: galería sin permisos y
-    // cámara delegada a la app de cámara (sin permiso CAMERA) ---
+    // --- Importar cartelera desde PDF: selector de documentos,
+    // sin permisos; el texto se lee en el móvil ---
     val showCartelera by viewModel.showCartelera.collectAsState()
     val carteleraLoading by viewModel.carteleraLoading.collectAsState()
     val carteleraError by viewModel.carteleraError.collectAsState()
     val carteleraPreview by viewModel.carteleraPreview.collectAsState()
     val showCarteleraConfirmBar by viewModel.showCarteleraConfirmBar.collectAsState()
-    val carteleraGalleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
+    val carteleraPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) viewModel.onCarteleraImagePicked(uri)
-    }
-    // La URI se guarda como String en estado salvable: con remember
-    // a secas, girar el móvil recrea la actividad, la URI se pierde
-    // y la foto de la cámara se ignoraba en silencio.
-    var carteleraPhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val carteleraCameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicture()
-    ) { success ->
-        val uri = carteleraPhotoUri?.let { Uri.parse(it) }
-        carteleraPhotoUri = null
-        when {
-            success && uri != null -> viewModel.onCarteleraImagePicked(uri)
-            success -> viewModel.onCarteleraCameraPhotoLost()
-            // Cancelada por el usuario: sin mensaje, vuelve a la hoja.
-        }
+        if (uri != null) viewModel.onCarteleraPdfPicked(uri)
     }
     LaunchedEffect(state.showExport) {
         if (state.showExport) {
@@ -688,30 +670,8 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             errorMessage = carteleraError,
             preview = carteleraPreview,
             shifts = state.shifts,
-            onPickGallery = {
-                carteleraGalleryLauncher.launch(
-                    PickVisualMediaRequest(
-                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                    )
-                )
-            },
-            onTakePhoto = {
-                try {
-                    val dir = java.io.File(context.cacheDir, "cartelera")
-                        .apply { mkdirs() }
-                    val file = java.io.File(dir, "cartelera-foto.jpg")
-                    val uri = FileProvider.getUriForFile(
-                        context, "${context.packageName}.fileprovider", file
-                    )
-                    carteleraPhotoUri = uri.toString()
-                    carteleraCameraLauncher.launch(uri)
-                } catch (e: Exception) {
-                    Toast.makeText(
-                        context,
-                        "No se pudo abrir la cámara: ${e.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+            onPickPdf = {
+                carteleraPdfLauncher.launch(arrayOf("application/pdf"))
             },
             onCycleDay = { viewModel.cycleCarteleraDay(it) },
             onConfirm = {
@@ -975,8 +935,8 @@ internal fun TxandakaHeader(
                         onClick = { menuExpanded = false; onBackup() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Importar cartelera desde foto") },
-                        leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null) },
+                        text = { Text("Importar cartelera desde PDF") },
+                        leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
                         onClick = { menuExpanded = false; onImportCartelera() }
                     )
                     DropdownMenuItem(

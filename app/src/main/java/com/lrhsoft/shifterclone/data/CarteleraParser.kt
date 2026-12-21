@@ -7,10 +7,10 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * Importar cartelera desde foto: lógica pura, sin Android ni ML Kit.
+ * Importar cartelera desde PDF: lógica pura, sin Android.
  *
- * La entrada es la lista de elementos OCR (texto + caja) que produce
- * el reconocedor en el móvil. El formato de cartelera es una tabla:
+ * La entrada es la lista de elementos de texto (palabra + caja) que
+ * produce la extracción de la capa de texto del PDF en el móvil. El formato de cartelera es una tabla:
  * cabecera con mes/año en euskera y castellano («Urtarrila / Enero
  * 2027»), columnas de días 01..N y filas Plan teórico / Plan real /
  * Guardias / Ausencias / Presencias. Solo manda la fila Plan real
@@ -23,8 +23,8 @@ import kotlin.math.abs
  */
 object CarteleraParser {
 
-    /** Elemento OCR: una palabra con su caja en píxeles de la foto. */
-    data class OcrElement(
+    /** Elemento de texto: una palabra con su caja en puntos PDF. */
+    data class TextElement(
         val text: String,
         val left: Float,
         val top: Float,
@@ -83,12 +83,13 @@ object CarteleraParser {
         "LG" to Code.IG
     )
 
-    fun parse(elements: List<OcrElement>): Result {
+    fun parse(elements: List<TextElement>): Result {
         val tokens = deskewTokens(expandTokens(elements))
         if (tokens.isEmpty()) {
             return Result.Error(
-                "No he leído ningún texto en la foto. Prueba con una " +
-                    "foto más cercana, recta y con buena luz."
+                "Este PDF no trae texto (parece escaneado), así que " +
+                    "no puedo leer la cartelera. Descarga el PDF " +
+                    "original y vuelve a intentarlo."
             )
         }
 
@@ -111,8 +112,8 @@ object CarteleraParser {
         val header = detectedHeader ?: inferred?.header
             ?: return Result.Error(
                 "No he encontrado la fila de días (01, 02, 03…) de la " +
-                    "cartelera. Haz la foto de frente, con la tabla " +
-                    "entera dentro del encuadre."
+                    "cartelera en este PDF. Comprueba que es el PDF " +
+                    "de la cartelera mensual."
             )
 
         val rowY = inferred?.rowY ?: detectRealRowY(tokens, header)
@@ -137,12 +138,12 @@ object CarteleraParser {
         if (inRow.none { normalizeCode(it.text) != null }) {
             return Result.Error(
                 "La fila «Plan real» parece vacía o no se ha podido leer. " +
-                    "Prueba con una foto más nítida de la tabla."
+                    "Comprueba que es el PDF de la cartelera mensual."
             )
         }
 
         // Cada token va a la columna de día más cercana.
-        val byDay = mutableMapOf<Int, MutableList<OcrElement>>()
+        val byDay = mutableMapOf<Int, MutableList<TextElement>>()
         for (token in inRow) {
             val day = (1..daysInMonth).minByOrNull {
                 abs(header.columns.getValue(it) - token.centerX)
@@ -306,8 +307,8 @@ object CarteleraParser {
      * real», o una fila que el OCR devuelve como una sola línea) en
      * tokens con caja estimada proporcional a su posición en el texto.
      */
-    private fun expandTokens(elements: List<OcrElement>): List<OcrElement> {
-        val out = mutableListOf<OcrElement>()
+    private fun expandTokens(elements: List<TextElement>): List<TextElement> {
+        val out = mutableListOf<TextElement>()
         for (element in elements) {
             val text = element.text.trim()
             if (text.isEmpty()) continue
@@ -324,7 +325,7 @@ object CarteleraParser {
                 cursor = end
                 val left = element.left + width * start / text.length
                 val right = element.left + width * end / text.length
-                out += OcrElement(part, left, element.top, right, element.bottom)
+                out += TextElement(part, left, element.top, right, element.bottom)
             }
         }
         return out
@@ -339,7 +340,7 @@ object CarteleraParser {
      * Pendientes absurdas (>~5°) se descartan: eso ya no es una
      * cartelera ligeramente inclinada.
      */
-    private fun deskewTokens(tokens: List<OcrElement>): List<OcrElement> {
+    private fun deskewTokens(tokens: List<TextElement>): List<TextElement> {
         val dayTokens = tokens.filter { parseDayNumber(it.text) != null }
         val distinctDays = dayTokens.mapNotNull {
             parseDayNumber(it.text)
@@ -364,7 +365,7 @@ object CarteleraParser {
         }
     }
 
-    private fun detectYearMonth(tokens: List<OcrElement>): YearMonth? {
+    private fun detectYearMonth(tokens: List<TextElement>): YearMonth? {
         val yearRegex = Regex("""(19|20)\d{2}""")
         val years = tokens.mapNotNull { token ->
             yearRegex.find(token.text)?.value?.toIntOrNull()
@@ -394,7 +395,7 @@ object CarteleraParser {
      * encajan en la rejilla (residuo grande) se descartan.
      */
     private fun detectDayHeader(
-        tokens: List<OcrElement>,
+        tokens: List<TextElement>,
         daysInMonth: Int
     ): DayHeader? {
         val numeric = tokens.mapNotNull { token ->
@@ -404,7 +405,7 @@ object CarteleraParser {
 
         // Agrupa por filas (centro Y parecido): la cabecera es la
         // fila regular con más días distintos que encajan.
-        val rows = mutableListOf<MutableList<Pair<Int, OcrElement>>>()
+        val rows = mutableListOf<MutableList<Pair<Int, TextElement>>>()
         for (item in numeric.sortedBy { it.second.centerY }) {
             val row = rows.lastOrNull()
             val tolerance = maxOf(10f, item.second.height * 0.9f)
@@ -482,7 +483,7 @@ object CarteleraParser {
      * convence, null y manda el error de siempre.
      */
     private fun inferGridFromRealRow(
-        tokens: List<OcrElement>,
+        tokens: List<TextElement>,
         daysInMonth: Int
     ): InferredGrid? {
         val label = tokens.firstOrNull { token ->
@@ -585,7 +586,7 @@ object CarteleraParser {
      * es el Plan teórico).
      */
     private fun detectRealRowY(
-        tokens: List<OcrElement>,
+        tokens: List<TextElement>,
         header: DayHeader
     ): Float? {
         val label = tokens.firstOrNull { token ->
@@ -603,7 +604,7 @@ object CarteleraParser {
                 (normalizeCode(token.text) != null ||
                     token.text.trim().length <= 3)
         }.sortedBy { it.centerY }
-        val rows = mutableListOf<MutableList<OcrElement>>()
+        val rows = mutableListOf<MutableList<TextElement>>()
         for (token in codeTokens) {
             val row = rows.lastOrNull()
             val tolerance = maxOf(10f, token.height * 0.9f)
@@ -623,7 +624,7 @@ object CarteleraParser {
     }
 
     private fun rowTolerance(
-        tokens: List<OcrElement>,
+        tokens: List<TextElement>,
         header: DayHeader,
         rowY: Float
     ): Float {
@@ -639,7 +640,7 @@ object CarteleraParser {
         return maxOf(12f, header.height * 1.1f)
     }
 
-    private fun isRowLabel(token: OcrElement): Boolean {
+    private fun isRowLabel(token: TextElement): Boolean {
         val word = normalizeWord(token.text)
         return word in setOf(
             "plan", "teorikoa", "teorico", "erreala", "real",
@@ -686,39 +687,5 @@ object DefaultShiftMigration {
             shifts + bt
         }
         return Outcome(updated, markAdded = true)
-    }
-}
-
-/**
- * Escalado previo al OCR, lógica pura. En una imagen pequeña
- * (1280×223 la de Jefe) las celdas miden ~30px y ML Kit pierde los
- * números de día; ampliar 2-3× con filtrado le da texto legible.
- * En fotos grandes de cámara no se amplía y se limita el lado
- * mayor para no disparar la memoria.
- */
-object CarteleraImageScale {
-
-    /** Lado mayor objetivo tras escalar, en píxeles. */
-    const val TARGET_LONG_SIDE = 3600
-
-    /** Tope de píxeles del bitmap que entra al OCR (~16 MP). */
-    const val MAX_PIXELS = 16_000_000L
-
-    fun factor(width: Int, height: Int): Float {
-        if (width <= 0 || height <= 0) return 1f
-        val longSide = maxOf(width, height)
-        var factor = when {
-            longSide < TARGET_LONG_SIDE ->
-                (TARGET_LONG_SIDE.toFloat() / longSide).coerceAtMost(3.5f)
-            else -> TARGET_LONG_SIDE.toFloat() / longSide
-        }
-        // Que el resultado no pase del tope de píxeles.
-        val pixels = width.toDouble() * height * factor * factor
-        if (pixels > MAX_PIXELS) {
-            factor = Math.sqrt(
-                MAX_PIXELS.toDouble() / (width.toDouble() * height)
-            ).toFloat()
-        }
-        return factor
     }
 }

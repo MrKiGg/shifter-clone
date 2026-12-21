@@ -10,7 +10,7 @@ import com.lrhsoft.shifterclone.alarm.AlarmScheduler
 import com.lrhsoft.shifterclone.alarm.PlannedShiftAlarm
 import com.lrhsoft.shifterclone.alarm.ShiftAlarmLogic
 import com.lrhsoft.shifterclone.data.BackupLogic
-import com.lrhsoft.shifterclone.data.CarteleraOcr
+import com.lrhsoft.shifterclone.data.CarteleraPdf
 import com.lrhsoft.shifterclone.data.CarteleraParser
 import com.lrhsoft.shifterclone.data.PayrollCalculator
 import com.lrhsoft.shifterclone.data.ShiftRepository
@@ -766,7 +766,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun cancelBackupPreview() { _backupPreview.value = null }
 
-    // --- Importar cartelera desde foto (ver CarteleraParser) -----------
+    // --- Importar cartelera desde PDF (ver CarteleraParser) ------------
 
     private val _showCartelera = MutableStateFlow(false)
     val showCartelera: StateFlow<Boolean> = _showCartelera
@@ -793,27 +793,33 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         _carteleraError.value = null
     }
 
-    /** OCR en el móvil + parser: éxito deja la previa, error avisa. */
-    fun onCarteleraImagePicked(uri: Uri) {
+    /** Texto del PDF en el móvil + parser: éxito deja la previa. */
+    fun onCarteleraPdfPicked(uri: Uri) {
         viewModelScope.launch {
             _carteleraLoading.value = true
             _carteleraError.value = null
             try {
-                val elements = CarteleraOcr.recognize(getApplication(), uri)
-                when (val result = CarteleraParser.parse(elements)) {
-                    is CarteleraParser.Result.Error ->
+                when (val result = CarteleraPdf.read(getApplication(), uri)) {
+                    is CarteleraPdf.Result.Error ->
                         _carteleraError.value = result.message
-                    is CarteleraParser.Result.Ok ->
+                    is CarteleraPdf.Result.Ok ->
                         _carteleraPreview.value = CarteleraPreviewState(
                             yearMonth = result.parsed.yearMonth,
                             center = uiState.value.selectedCenter,
-                            cells = result.parsed.cells
+                            cells = result.parsed.cells,
+                            sourceNote = if (result.monthsFound > 1) {
+                                "El PDF trae ${result.monthsFound} meses: " +
+                                    "se importa el primero. Importa el " +
+                                    "PDF de nuevo para los demás."
+                            } else {
+                                null
+                            }
                         )
                 }
             } catch (e: Exception) {
                 _carteleraError.value =
-                    "No se pudo leer esa foto (${e.message}). " +
-                        "Prueba con otra imagen de la cartelera."
+                    "No se pudo leer ese PDF (${e.message}). " +
+                        "Comprueba que es el PDF de la cartelera."
             } finally {
                 _carteleraLoading.value = false
             }
@@ -843,15 +849,6 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun setCarteleraCreateMissingBt(create: Boolean) {
         val preview = _carteleraPreview.value ?: return
         _carteleraPreview.value = preview.copy(createMissingBt = create)
-    }
-
-    /** La cámara volvió con foto pero sin URI válida: avisar, no callar. */
-    fun onCarteleraCameraPhotoLost() {
-        _carteleraError.value =
-            "La foto de la cámara se ha perdido al volver a la app " +
-                "(por ejemplo al girar el móvil). Vuelve a hacerla o " +
-                "elige la foto desde la galería."
-        _showCartelera.value = true
     }
 
     /**

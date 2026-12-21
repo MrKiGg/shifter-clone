@@ -1,7 +1,7 @@
 package com.lrhsoft.shifterclone.data
 
 import com.lrhsoft.shifterclone.data.CarteleraParser.Code
-import com.lrhsoft.shifterclone.data.CarteleraParser.OcrElement
+import com.lrhsoft.shifterclone.data.CarteleraParser.TextElement
 import com.lrhsoft.shifterclone.model.Shift
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -30,7 +30,7 @@ class CarteleraParserTest {
     )
 
     private fun element(text: String, centerX: Float, centerY: Float) =
-        OcrElement(
+        TextElement(
             text = text,
             left = centerX - 14f, top = centerY - 10f,
             right = centerX + 14f, bottom = centerY + 10f
@@ -44,8 +44,8 @@ class CarteleraParserTest {
         labels: Boolean = true,
         omitDays: Set<Int> = emptySet(),
         dayText: (Int) -> String = { it.toString().padStart(2, '0') }
-    ): List<OcrElement> {
-        val elements = mutableListOf<OcrElement>()
+    ): List<TextElement> {
+        val elements = mutableListOf<TextElement>()
         header.forEachIndexed { index, word ->
             elements += element(word, 420f + index * 130f, 40f)
         }
@@ -165,7 +165,7 @@ class CarteleraParserTest {
     }
 
     /** Gira los centros como una foto inclinada; cajas axis-aligned. */
-    private fun rotated(elements: List<OcrElement>, degrees: Double): List<OcrElement> {
+    private fun rotated(elements: List<TextElement>, degrees: Double): List<TextElement> {
         val cx = 1060.0
         val cy = 140.0
         val radians = Math.toRadians(degrees)
@@ -362,25 +362,5 @@ class CarteleraParserTest {
             )
         )
         assertTrue(sinEtiquetas is CarteleraParser.Result.Error)
-    }
-
-    @Test
-    fun `escalado previo al OCR segun el tamano de la imagen`() {
-        // La imagen de Jefe: se amplía ~2,8x hasta 3600 de lado mayor.
-        val pequena = CarteleraImageScale.factor(1280, 223)
-        assertTrue(pequena in 2.5f..3.5f)
-        // Foto de cámara grande: no se amplía, se limita.
-        val grande = CarteleraImageScale.factor(4000, 3000)
-        assertTrue(grande < 1f)
-        assertEquals(
-            3600f, 4000f * grande, 1f
-        )
-        // El resultado nunca pasa del tope de píxeles.
-        val cuadrada = CarteleraImageScale.factor(2000, 2000)
-        assertTrue(
-            2000.0 * 2000 * cuadrada * cuadrada <=
-                CarteleraImageScale.MAX_PIXELS
-        )
-        assertEquals(1f, CarteleraImageScale.factor(0, 0), 0.001f)
     }
 }
