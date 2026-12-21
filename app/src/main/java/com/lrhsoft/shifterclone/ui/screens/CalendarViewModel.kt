@@ -807,13 +807,16 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                             yearMonth = result.parsed.yearMonth,
                             center = uiState.value.selectedCenter,
                             cells = result.parsed.cells,
-                            sourceNote = if (result.monthsFound > 1) {
-                                "El PDF trae ${result.monthsFound} meses: " +
-                                    "se importa el primero. Importa el " +
-                                    "PDF de nuevo para los demás."
-                            } else {
-                                null
-                            }
+                            sourceNote = listOfNotNull(
+                                if (result.monthsFound > 1) {
+                                    "El PDF trae ${result.monthsFound} meses: " +
+                                        "se importa el primero. Importa el " +
+                                        "PDF de nuevo para los demás."
+                                } else {
+                                    null
+                                },
+                                result.parsed.debug.ifBlank { null }
+                            ).joinToString(" ").ifBlank { null }
                         )
                 }
             } catch (e: Exception) {
