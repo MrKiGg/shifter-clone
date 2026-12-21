@@ -48,7 +48,13 @@ object CarteleraParser {
 
     data class Parsed(
         val yearMonth: YearMonth,
-        val cells: List<Cell>
+        val cells: List<Cell>,
+        /**
+         * Diagnóstico breve de qué se leyó (fila, códigos, días de
+         * cabecera). Se enseña en la previa hasta que la lectura
+         * del PDF real quede confirmada en el móvil; luego fuera.
+         */
+        val debug: String = ""
     )
 
     sealed class Result {
@@ -113,13 +119,14 @@ object CarteleraParser {
             ?: return Result.Error(
                 "No he encontrado la fila de días (01, 02, 03…) de la " +
                     "cartelera en este PDF. Comprueba que es el PDF " +
-                    "de la cartelera mensual."
+                    "de la cartelera mensual. [${debugSummary(tokens)}]"
             )
 
         val rowY = inferred?.rowY ?: detectRealRowY(tokens, header)
             ?: return Result.Error(
                 "No he encontrado la fila «Plan real» de la cartelera. " +
-                    "Asegúrate de que se vean las etiquetas de la izquierda."
+                    "Asegúrate de que se vean las etiquetas de la izquierda. " +
+                    "[${debugSummary(tokens)}]"
             )
 
         val tolerance = inferred?.tolerance
@@ -176,7 +183,43 @@ object CarteleraParser {
                         raw = dayTokens.joinToString(" ") { it.text }.ifBlank { null })
             }
         }
-        return Result.Ok(Parsed(yearMonth, cells))
+        // Red de seguridad: si la asignación por columnas deja
+        // muchas celdas dudosas pero en la fila Plan real hay
+        // exactamente un código por día, el orden izquierda→derecha
+        // es la lectura buena (los otros números del PDF —fechas,
+        // página, leyenda de horas— no pueden desplazarla).
+        val rowCodes = inRow
+            .filter { normalizeCode(it.text) != null }
+            .sortedBy { it.centerX }
+        val doubtful = cells.count { it.doubtful }
+        val finalCells = if (doubtful > daysInMonth / 3 &&
+            rowCodes.size == daysInMonth
+        ) {
+            rowCodes.mapIndexed { index, token ->
+                Cell(
+                    day = index + 1,
+                    code = normalizeCode(token.text),
+                    doubtful = false,
+                    raw = token.text
+                )
+            }
+        } else {
+            cells
+        }
+        val debug = "Leído: fila Plan real con ${rowCodes.size} " +
+            "códigos, ${finalCells.count { it.doubtful }} dudosas, " +
+            "cabecera de días ${if (detectedHeader != null) "ok" else "inferida"}."
+        return Result.Ok(Parsed(yearMonth, finalCells, debug))
+    }
+
+    /** Qué números/códigos se vieron, para diagnosticar en el móvil. */
+    private fun debugSummary(tokens: List<TextElement>): String {
+        val numbers = tokens.mapNotNull { parseDayNumber(it.text) }
+        val codes = tokens.count { normalizeCode(it.text) != null }
+        val labels = tokens.count { isRowLabel(it) }
+        return "Diagnóstico: ${tokens.size} textos, " +
+            "${numbers.distinct().size} números de día distintos, " +
+            "$codes códigos, $labels etiquetas de fila."
     }
 
     /** Normaliza un token a código de cartelera, o null si no es uno. */

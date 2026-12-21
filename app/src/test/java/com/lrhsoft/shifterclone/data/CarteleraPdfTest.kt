@@ -113,4 +113,58 @@ class CarteleraPdfTest {
                 .contains("no trae texto")
         )
     }
+    @Test
+    fun `pdf con geometria SAP y otros numeros se lee exacto`() {
+        // Misma geometría que el PDF oficial: etiquetas 11pt,
+        // días 10pt, códigos 7pt en la misma línea base, fechas
+        // arriba y leyenda con horas abajo (otros números que no
+        // deben desplazar la fila Plan real).
+        PDFBoxResourceLoader.init(RuntimeEnvironment.getApplication())
+        val out = ByteArrayOutputStream()
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle(842f, 595f))
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                fun text(x: Float, y: Float, size: Float, value: String) {
+                    stream.beginText()
+                    stream.setFont(PDType1Font.HELVETICA, size)
+                    stream.newLineAtOffset(x, y)
+                    stream.showText(value)
+                    stream.endText()
+                }
+                text(754f, 516f, 11f, "Pagina 1 de 1")
+                text(161f, 496f, 11f, "01.01.2027")
+                text(161f, 476f, 11f, "31.01.2027")
+                text(28.95f, 438.75f, 11f, "Hilabetea: / Mes:")
+                text(170.7f, 438.75f, 11f, "Urtarrila / Enero 2027")
+                for (day in 1..31) {
+                    text(175.8f + (day - 1) * 21.25f, 421.75f, 10f,
+                        "%02d".format(day))
+                }
+                text(28.95f, 404.75f, 11f, "Plan teorikoa / Plan teorico")
+                teorico.forEachIndexed { i, code ->
+                    text(177.15f + i * 21.25f, 404.75f, 7f, code)
+                }
+                text(28.95f, 387.75f, 11f, "Plan erreala / Plan real")
+                real.forEachIndexed { i, code ->
+                    text(179.25f + i * 21.25f, 387.75f, 7f, code)
+                }
+                text(28f, 244f, 11f, "BT 7 y media 07:30:00 14:30:00 7,00 00")
+                text(28f, 230f, 11f, "D Descanso 00:00:00 0,00 00")
+                text(28f, 216f, 11f, "IG 14:30:00 21:30:00 7,00 00")
+                text(28f, 202f, 11f, "M 08:00:00 15:00:00 7,00 00")
+            }
+            document.save(out)
+        }
+        val pages = CarteleraPdf.extractElements(
+            ByteArrayInputStream(out.toByteArray())
+        )
+        val result = CarteleraPdf.parsePages(pages)
+        assertTrue(result is CarteleraPdf.Result.Ok)
+        val ok = result as CarteleraPdf.Result.Ok
+        assertEquals(real, ok.parsed.cells.map { it.code?.name })
+        assertTrue(ok.parsed.cells.none { it.doubtful })
+        assertTrue(ok.parsed.debug.contains("31 códigos"))
+    }
+
 }
