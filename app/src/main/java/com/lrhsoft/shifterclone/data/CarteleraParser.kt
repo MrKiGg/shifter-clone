@@ -344,14 +344,11 @@ object CarteleraParser {
         val distinctDays = dayTokens.mapNotNull {
             parseDayNumber(it.text)
         }.distinct()
-        // Sin cabecera legible, los códigos de las filas teórico/real
-        // también forman filas largas y paralelas: su pendiente vale
-        // igual para enderezar antes del fallback de rejilla.
-        val anchors = when {
-            distinctDays.size >= 8 -> dayTokens
-            else -> tokens.filter { normalizeCode(it.text) != null }
-                .takeIf { it.size >= 20 } ?: return tokens
-        }
+        // Solo la fila de días ancla la pendiente: usar los códigos
+        // de teórico/real sesga la regresión si una fila está
+        // incompleta (la otra inclina la recta y mezcla las filas).
+        if (distinctDays.size < 8) return tokens
+        val anchors = dayTokens
         val meanX = anchors.map { it.centerX }.average()
         val meanY = anchors.map { it.centerY }.average()
         val fit = linearFit(
