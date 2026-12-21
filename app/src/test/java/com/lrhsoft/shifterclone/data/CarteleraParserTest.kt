@@ -94,6 +94,28 @@ class CarteleraParserTest {
     }
 
     @Test
+    fun `numeros sueltos de pagina y leyenda no deforman la tabla`() {
+        // Regresión del PDF real de SAP (enero 2027): además de la
+        // fila de días, la página trae los «1» de «Página 1 de 1»
+        // arriba a la derecha y el «7» de la leyenda abajo. Si la
+        // corrección de inclinación ancla en todos los números, se
+        // inventa una pendiente de varios grados y la fila de días
+        // deja de reconocerse.
+        val elements = cartelera(
+            listOf("Urtarrila", "/", "Enero", "2027")
+        ) + listOf(
+            element("1", 1660f, -80f),
+            element("1", 1710f, -80f),
+            element("7", 380f, 520f)
+        )
+        val result = CarteleraParser.parse(elements)
+        val parsed = (result as CarteleraParser.Result.Ok).parsed
+        assertEquals(YearMonth.of(2027, 1), parsed.yearMonth)
+        assertEquals(realEnero2027, parsed.cells.map { it.code?.name })
+        assertTrue(parsed.cells.none { it.doubtful })
+    }
+
+    @Test
     fun `cabecera solo en euskera y solo en castellano`() {
         val eu = CarteleraParser.parse(cartelera(listOf("Urtarrila", "2027")))
         assertEquals(

@@ -342,14 +342,33 @@ object CarteleraParser {
      */
     private fun deskewTokens(tokens: List<TextElement>): List<TextElement> {
         val dayTokens = tokens.filter { parseDayNumber(it.text) != null }
-        val distinctDays = dayTokens.mapNotNull {
+        // Solo la fila de días ancla la pendiente, y solo esa fila:
+        // la página trae otros números sueltos (número de página
+        // arriba a la derecha, horas y leyenda abajo) que en la
+        // regresión tienen palanca de sobra para inventarse una
+        // inclinación de varios grados y deformar la tabla entera
+        // (pasó con el PDF real de SAP: pendiente falsa de -4,7°
+        // por los «1» de «Página 1 de 1» y el «7» de la leyenda).
+        // Se agrupa por filas y ancla la que más días distintos trae.
+        val rows = mutableListOf<MutableList<TextElement>>()
+        for (token in dayTokens.sortedBy { it.centerY }) {
+            val row = rows.lastOrNull()
+            val tolerance = maxOf(10f, token.height * 0.9f)
+            if (row != null &&
+                abs(token.centerY - row.first().centerY) <= tolerance
+            ) {
+                row += token
+            } else {
+                rows += mutableListOf(token)
+            }
+        }
+        val anchors = rows.maxByOrNull { row ->
+            row.mapNotNull { parseDayNumber(it.text) }.distinct().size
+        } ?: return tokens
+        val distinctDays = anchors.mapNotNull {
             parseDayNumber(it.text)
         }.distinct()
-        // Solo la fila de días ancla la pendiente: usar los códigos
-        // de teórico/real sesga la regresión si una fila está
-        // incompleta (la otra inclina la recta y mezcla las filas).
         if (distinctDays.size < 8) return tokens
-        val anchors = dayTokens
         val meanX = anchors.map { it.centerX }.average()
         val meanY = anchors.map { it.centerY }.average()
         val fit = linearFit(
