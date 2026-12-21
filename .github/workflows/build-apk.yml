@@ -105,7 +105,7 @@ jobs:
       # en una rama huérfana legible por git, porque la descarga de
       # artefactos de Actions exige sesión web.
       - name: Publish artifacts to temp branch
-        if: github.head_ref == 'feat/import-cartelera-foto'
+        if: always() && github.head_ref == 'feat/import-cartelera-foto'
         run: |
           mkdir -p /tmp/ci-artifacts
           cp app/build/outputs/apk/debug/*.apk /tmp/ci-artifacts/
