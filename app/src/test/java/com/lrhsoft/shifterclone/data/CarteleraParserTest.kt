@@ -41,7 +41,9 @@ class CarteleraParserTest {
         header: List<String>,
         teorico: List<String?> = teoricoEnero2027,
         real: List<String?> = realEnero2027,
-        labels: Boolean = true
+        labels: Boolean = true,
+        omitDays: Set<Int> = emptySet(),
+        dayText: (Int) -> String = { it.toString().padStart(2, '0') }
     ): List<OcrElement> {
         val elements = mutableListOf<OcrElement>()
         header.forEachIndexed { index, word ->
@@ -55,8 +57,9 @@ class CarteleraParserTest {
             elements += element("Guardiak", 90f, 240f)
         }
         for (day in 1..31) {
+            if (day in omitDays) continue
             elements += element(
-                day.toString().padStart(2, '0'),
+                dayText(day),
                 400f + (day - 1) * 44f, 90f
             )
         }
@@ -264,5 +267,120 @@ class CarteleraParserTest {
         )
         assertTrue(yaEstaba.markAdded)
         assertEquals(1, yaEstaba.shifts.count { it.abbreviation == "BT" })
+    }
+
+    @Test
+    fun `cabecera parcial con 18 dias y sin dia 1 tambien pinta`() {
+        // Imagen pequeña: el OCR pierde 13 números, incluido el 01.
+        val omit = setOf(1, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23)
+        val result = CarteleraParser.parse(
+            cartelera(listOf("Urtarrila", "/", "Enero", "2027"), omitDays = omit)
+        )
+        val parsed = (result as CarteleraParser.Result.Ok).parsed
+        assertEquals(realEnero2027, parsed.cells.map { it.code?.name })
+        assertTrue(parsed.cells.none { it.doubtful })
+    }
+
+    @Test
+    fun `confusiones de digito en la fila de dias`() {
+        val result = CarteleraParser.parse(
+            cartelera(
+                listOf("Enero", "2027"),
+                dayText = { day ->
+                    when (day) {
+                        1 -> "O1"
+                        10 -> "l0"
+                        20 -> "2O"
+                        31 -> "3l"
+                        else -> day.toString().padStart(2, '0')
+                    }
+                }
+            )
+        )
+        val parsed = (result as CarteleraParser.Result.Ok).parsed
+        assertEquals(realEnero2027, parsed.cells.map { it.code?.name })
+        assertTrue(parsed.cells.none { it.doubtful })
+    }
+
+    @Test
+    fun `sin cabecera de dias la rejilla sale de la fila real`() {
+        val result = CarteleraParser.parse(
+            cartelera(
+                listOf("Urtarrila", "/", "Enero", "2027"),
+                omitDays = (1..31).toSet()
+            )
+        )
+        val parsed = (result as CarteleraParser.Result.Ok).parsed
+        assertEquals(realEnero2027, parsed.cells.map { it.code?.name })
+        assertTrue(parsed.cells.none { it.doubtful })
+    }
+
+    @Test
+    fun `sin cabecera y con huecos en la fila real los huecos dudan`() {
+        val real = realEnero2027.toMutableList<String?>()
+        real[4] = null
+        real[19] = null
+        val result = CarteleraParser.parse(
+            cartelera(
+                listOf("Enero", "2027"),
+                real = real,
+                omitDays = (1..31).toSet()
+            )
+        )
+        val parsed = (result as CarteleraParser.Result.Ok).parsed
+        assertNull(parsed.cells[4].code)
+        assertTrue(parsed.cells[4].doubtful)
+        assertNull(parsed.cells[19].code)
+        assertTrue(parsed.cells[19].doubtful)
+        assertEquals(
+            realEnero2027.filterIndexed { index, _ -> index != 4 && index != 19 },
+            parsed.cells.filterIndexed { index, _ -> index != 4 && index != 19 }
+                .map { it.code?.name }
+        )
+    }
+
+    @Test
+    fun `sin cabecera ni fila real convincente sigue habiendo error`() {
+        // Solo 10 códigos en la fila real: no hay rejilla que inferir.
+        val real = realEnero2027.mapIndexed { index, code ->
+            if (index < 10) code else null
+        }
+        val result = CarteleraParser.parse(
+            cartelera(
+                listOf("Enero", "2027"),
+                real = real,
+                omitDays = (1..31).toSet()
+            )
+        )
+        assertTrue(result is CarteleraParser.Result.Error)
+        // Y sin etiquetas tampoco se inventa la rejilla.
+        val sinEtiquetas = CarteleraParser.parse(
+            cartelera(
+                listOf("Enero", "2027"),
+                labels = false,
+                omitDays = (1..31).toSet()
+            )
+        )
+        assertTrue(sinEtiquetas is CarteleraParser.Result.Error)
+    }
+
+    @Test
+    fun `escalado previo al OCR segun el tamano de la imagen`() {
+        // La imagen de Jefe: se amplía ~2,8x hasta 3600 de lado mayor.
+        val pequena = CarteleraImageScale.factor(1280, 223)
+        assertTrue(pequena in 2.5f..3.5f)
+        // Foto de cámara grande: no se amplía, se limita.
+        val grande = CarteleraImageScale.factor(4000, 3000)
+        assertTrue(grande < 1f)
+        assertEquals(
+            3600f, 4000f * grande, 1f
+        )
+        // El resultado nunca pasa del tope de píxeles.
+        val cuadrada = CarteleraImageScale.factor(2000, 2000)
+        assertTrue(
+            2000.0 * 2000 * cuadrada * cuadrada <=
+                CarteleraImageScale.MAX_PIXELS
+        )
+        assertEquals(1f, CarteleraImageScale.factor(0, 0), 0.001f)
     }
 }

@@ -30,6 +30,18 @@ teórico / Plan real / Guardias / Ausencias / Presencias.
   (borde ámbar). Nunca se inventa un turno.
 - Si no se detectan mes/año, la fila de días o el Plan real, error
   claro en español y no se pinta nada.
+- Imagen pequeña (la captura de Jefe, 1280×223, celdas de ~30px):
+  antes del OCR se amplía 2-3× con filtrado (lado mayor objetivo
+  3600px, tope ~16 MP; en fotos grandes de cámara se limita el lado
+  mayor y se aplica la orientación EXIF al bitmap). Aun así el
+  parser es tolerante: la cabecera de días vale parcial (medio mes
+  de días distintos en fila regular, sin exigir el día 1) y las
+  columnas 1..N salen por regresión día→X, con confusiones de
+  dígito inequívocas («O1», «l0», «2O»). Si ni así se lee la
+  cabecera, la rejilla se infiere de la fila Plan real (etiqueta +
+  ≥20 códigos equiespaciados, tolerando huecos); si faltan columnas
+  en un extremo sin números que anclen el desplazamiento, toda la
+  previa queda dudosa para revisar.
 - Foto ligeramente inclinada: el parser estima la pendiente de la
   fila de días por regresión y normaliza las Y antes de agrupar
   filas (probado a ±1° y ±2° en tests JVM).
@@ -70,5 +82,7 @@ después, no resucita. En el cómputo horario BT ya contaba 7 h
 - `ui/components/CarteleraImportSheet.kt`: hoja de origen y previa.
 - Tests: `CarteleraParserTest` (enero 2027 exacto, EU/ES, fallback
   geométrico, dudosas, inclinación ±1°/±2°, BT una vez y BT
-  borrado sin resucitar) y capturas Roborazzi de la previa con y
-  sin turno BT.
+  borrado sin resucitar, cabecera parcial con 18 días y sin día 1,
+  confusiones O/1, rejilla inferida sin cabecera con y sin huecos,
+  error sin cabecera ni fila convincente y escalado previo) y
+  capturas Roborazzi de la previa con y sin turno BT.

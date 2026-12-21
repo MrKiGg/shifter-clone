@@ -100,20 +100,29 @@ object CarteleraParser {
             )
         val daysInMonth = yearMonth.lengthOfMonth()
 
-        val header = detectDayHeader(tokens, daysInMonth)
+        // Cabecera de días tolerante (parcial vale) y, si ni así se
+        // lee, rejilla inferida desde la propia fila Plan real.
+        val detectedHeader = detectDayHeader(tokens, daysInMonth)
+        val inferred = if (detectedHeader == null) {
+            inferGridFromRealRow(tokens, daysInMonth)
+        } else {
+            null
+        }
+        val header = detectedHeader ?: inferred?.header
             ?: return Result.Error(
                 "No he encontrado la fila de días (01, 02, 03…) de la " +
                     "cartelera. Haz la foto de frente, con la tabla " +
                     "entera dentro del encuadre."
             )
 
-        val rowY = detectRealRowY(tokens, header)
+        val rowY = inferred?.rowY ?: detectRealRowY(tokens, header)
             ?: return Result.Error(
                 "No he encontrado la fila «Plan real» de la cartelera. " +
                     "Asegúrate de que se vean las etiquetas de la izquierda."
             )
 
-        val tolerance = rowTolerance(tokens, header, rowY)
+        val tolerance = inferred?.tolerance
+            ?: rowTolerance(tokens, header, rowY)
         val spacing = header.spacing
         val firstX = header.columns.getValue(1)
         val lastX = header.columns.getValue(daysInMonth)
@@ -149,7 +158,12 @@ object CarteleraParser {
             val codes = dayTokens.mapNotNull { normalizeCode(it.text) }.distinct()
             when {
                 codes.size == 1 && dayTokens.size == 1 ->
-                    Cell(day, codes.single(), doubtful = false, raw = dayTokens.single().text)
+                    Cell(
+                        day, codes.single(),
+                        // Rejilla inferida sin ancla: todo a revisar.
+                        doubtful = header.uncertain,
+                        raw = dayTokens.single().text
+                    )
                 codes.size == 1 ->
                     // Mismo código leído dos veces en la celda: vale,
                     // pero que lo revise en la previa.
@@ -243,8 +257,49 @@ object CarteleraParser {
         val columns: Map<Int, Float>,
         val centerY: Float,
         val height: Float,
-        val spacing: Float
+        val spacing: Float,
+        /** Rejilla inferida sin ancla segura: todo queda dudoso. */
+        val uncertain: Boolean = false
     )
+
+    /**
+     * Número de día leído por el OCR, con las confusiones de dígito
+     * inequívocas en este contexto («O1» por 01, «l0» por 10, «2O»
+     * por 20). Solo 1-2 caracteres y valor 1..31; el resto no es un
+     * día y no se acepta como tal.
+     */
+    private fun parseDayNumber(raw: String): Int? {
+        val cleaned = raw.trim().trim('.', ',', '|', ':', ';')
+            .uppercase(Locale.ROOT)
+        if (cleaned.length !in 1..2) return null
+        val digits = cleaned.map { char ->
+            when (char) {
+                in '0'..'9' -> char
+                'O', 'Q' -> '0'
+                'I', 'L', '|' -> '1'
+                else -> return null
+            }
+        }.joinToString("")
+        return digits.toIntOrNull()?.takeIf { it in 1..31 }
+    }
+
+    /** Regresión lineal y = intercept + slope·x; null si degenera. */
+    private fun linearFit(
+        points: List<Pair<Double, Double>>
+    ): Pair<Double, Double>? {
+        if (points.size < 2) return null
+        val meanX = points.map { it.first }.average()
+        val meanY = points.map { it.second }.average()
+        var covariance = 0.0
+        var variance = 0.0
+        for ((x, y) in points) {
+            covariance += (x - meanX) * (y - meanY)
+            variance += (x - meanX) * (x - meanX)
+        }
+        if (variance <= 0.0) return null
+        val slope = covariance / variance
+        return slope to (meanY - slope * meanX)
+    }
 
     /**
      * Separa elementos con varias palabras («Plan erreala / Plan
@@ -285,26 +340,24 @@ object CarteleraParser {
      * cartelera ligeramente inclinada.
      */
     private fun deskewTokens(tokens: List<OcrElement>): List<OcrElement> {
-        val dayTokens = tokens.mapNotNull { token ->
-            val value = token.text.trim().trim('.', ',', '|')
-                .toIntOrNull()?.takeIf { it in 1..31 }
-            value?.let { token }
-        }
-        val distinctDays = dayTokens.map {
-            it.text.trim().trim('.', ',', '|').toInt()
+        val dayTokens = tokens.filter { parseDayNumber(it.text) != null }
+        val distinctDays = dayTokens.mapNotNull {
+            parseDayNumber(it.text)
         }.distinct()
-        if (distinctDays.size < 10) return tokens
-        val meanX = dayTokens.map { it.centerX }.average()
-        val meanY = dayTokens.map { it.centerY }.average()
-        var covariance = 0.0
-        var variance = 0.0
-        for (token in dayTokens) {
-            val dx = token.centerX - meanX
-            covariance += dx * (token.centerY - meanY)
-            variance += dx * dx
+        // Sin cabecera legible, los códigos de las filas teórico/real
+        // también forman filas largas y paralelas: su pendiente vale
+        // igual para enderezar antes del fallback de rejilla.
+        val anchors = when {
+            distinctDays.size >= 8 -> dayTokens
+            else -> tokens.filter { normalizeCode(it.text) != null }
+                .takeIf { it.size >= 20 } ?: return tokens
         }
-        if (variance <= 0.0) return tokens
-        val slope = (covariance / variance).toFloat()
+        val meanX = anchors.map { it.centerX }.average()
+        val meanY = anchors.map { it.centerY }.average()
+        val fit = linearFit(
+            anchors.map { it.centerX.toDouble() to it.centerY.toDouble() }
+        ) ?: return tokens
+        val slope = fit.first.toFloat()
         // tan(5°) ≈ 0,0875; por debajo de ~0,1° no hay nada que corregir.
         if (abs(slope) < 0.002f || abs(slope) > 0.0875f) return tokens
         val refX = meanX.toFloat()
@@ -335,19 +388,25 @@ object CarteleraParser {
         return YearMonth.of(year, month)
     }
 
+    /**
+     * Cabecera de días tolerante: en una imagen pequeña las celdas
+     * miden ~30px y el OCR pierde números, así que no se exige casi
+     * toda la fila ni el día 1. Con al menos medio mes de días
+     * distintos en una fila regular basta: la regresión día→X
+     * interpola/extrapola las columnas 1..N y los números que no
+     * encajan en la rejilla (residuo grande) se descartan.
+     */
     private fun detectDayHeader(
         tokens: List<OcrElement>,
         daysInMonth: Int
     ): DayHeader? {
         val numeric = tokens.mapNotNull { token ->
-            val value = token.text.trim().trim('.', ',', '|')
-                .toIntOrNull()?.takeIf { it in 1..31 }
-            value?.let { it to token }
+            parseDayNumber(token.text)?.let { it to token }
         }
         if (numeric.isEmpty()) return null
 
-        // Agrupa por filas (centro Y parecido) y quédate con la que
-        // más días distintos trae: esa es la cabecera 01..N.
+        // Agrupa por filas (centro Y parecido): la cabecera es la
+        // fila regular con más días distintos que encajan.
         val rows = mutableListOf<MutableList<Pair<Int, OcrElement>>>()
         for (item in numeric.sortedBy { it.second.centerY }) {
             val row = rows.lastOrNull()
@@ -360,36 +419,166 @@ object CarteleraParser {
                 rows += mutableListOf(item)
             }
         }
-        val best = rows.maxByOrNull { row ->
-            row.map { it.first }.distinct().size
-        } ?: return null
-        val distinctDays = best.map { it.first }.distinct()
-        if (distinctDays.size < daysInMonth - 2 || 1 !in distinctDays) return null
 
-        val columns = mutableMapOf<Int, Float>()
-        for ((day, token) in best) {
-            // Si un día se lee dos veces en la fila, la primera manda.
-            columns.putIfAbsent(day, token.centerX)
+        val minDays = maxOf(12, (daysInMonth + 1) / 2)
+        var best: DayHeader? = null
+        var bestInliers = 0
+        for (row in rows) {
+            // Un X por día (mediana si se leyó dos veces).
+            val byDay = row.groupBy({ it.first }, { it.second })
+                .mapValues { (_, dayTokens) ->
+                    dayTokens.map { it.centerX }.sorted()
+                        .let { it[it.size / 2] }
+                }
+            if (byDay.size < minDays) continue
+            val fit = linearFit(
+                byDay.map { (day, x) -> day.toDouble() to x.toDouble() }
+            ) ?: continue
+            val (slope, intercept) = fit
+            if (slope <= 0.0) continue
+            val inliers = byDay.filter { (day, x) ->
+                abs(x - (intercept + slope * day)) <=
+                    maxOf(6.0, slope * 0.4)
+            }
+            if (inliers.size < minDays || inliers.size <= bestInliers) {
+                continue
+            }
+            val refit = linearFit(
+                inliers.map { (day, x) -> day.toDouble() to x.toDouble() }
+            ) ?: continue
+            val (spacing, origin) = refit
+            if (spacing <= 0.0) continue
+            val rowTokens = row.filter { it.first in inliers }
+            val height = rowTokens.map { it.second.height }
+                .average().toFloat()
+            // Columnas más estrechas que el alto del número no son
+            // una cartelera: es ruido.
+            if (spacing < height * 0.7) continue
+            bestInliers = inliers.size
+            best = DayHeader(
+                columns = (1..daysInMonth).associateWith { day ->
+                    (origin + spacing * day).toFloat()
+                },
+                centerY = rowTokens.map { it.second.centerY }
+                    .average().toFloat(),
+                height = height,
+                spacing = spacing.toFloat()
+            )
         }
-        val known = columns.keys.sorted()
-        val spacing = known.zipWithNext { a, b ->
-            (columns.getValue(b) - columns.getValue(a)) / (b - a)
-        }.sorted().let { diffs ->
-            if (diffs.isEmpty()) 40f else diffs[diffs.size / 2]
+        return best
+    }
+
+    private data class InferredGrid(
+        val header: DayHeader,
+        val rowY: Float,
+        val tolerance: Float
+    )
+
+    /**
+     * Fallback sin cabecera de días legible: la rejilla se infiere
+     * de la propia fila Plan real. Con la etiqueta («erreala» /
+     * «real») y >=20 códigos en fila regular equiespaciada, el orden
+     * y los huecos dan las columnas 1..N por regresión. Si faltan
+     * columnas al principio o al final y no hay números de día que
+     * anclen el desplazamiento, la rejilla se marca incierta y toda
+     * la previa queda dudosa para revisar. Si la geometría no
+     * convence, null y manda el error de siempre.
+     */
+    private fun inferGridFromRealRow(
+        tokens: List<OcrElement>,
+        daysInMonth: Int
+    ): InferredGrid? {
+        val label = tokens.firstOrNull { token ->
+            val word = normalizeWord(token.text)
+            word == "erreala" || word == "real"
+        } ?: return null
+        val rowY = label.centerY
+        val teorico = tokens.firstOrNull { token ->
+            val word = normalizeWord(token.text)
+            word == "teorikoa" || word == "teorico"
         }
-        if (spacing <= 0f) return null
-        // Columnas no leídas: se interpolan desde las vecinas.
-        val anchorDay = known.first()
-        val anchorX = columns.getValue(anchorDay)
-        for (day in 1..daysInMonth) {
-            columns.putIfAbsent(day, anchorX + (day - anchorDay) * spacing)
+        val tolerance = if (teorico != null && teorico.centerY < rowY) {
+            maxOf(8f, (rowY - teorico.centerY) / 2f)
+        } else {
+            maxOf(12f, label.height * 1.1f)
         }
-        return DayHeader(
-            columns = columns,
-            centerY = best.map { it.second.centerY }.average().toFloat(),
-            height = best.map { it.second.height }.average().toFloat(),
-            spacing = spacing
+        val codes = tokens.filter { token ->
+            abs(token.centerY - rowY) <= tolerance &&
+                token.centerX > label.right &&
+                normalizeCode(token.text) != null
+        }.sortedBy { it.centerX }
+        if (codes.size < 20) return null
+
+        val diffs = codes.zipWithNext { a, b -> b.centerX - a.centerX }
+            .filter { it > 1f }.sorted()
+        if (diffs.isEmpty()) return null
+        // Cuartil bajo: los huecos (celdas no leídas) inflan la mediana.
+        val spacing0 = diffs[diffs.size / 4]
+        if (spacing0 <= 0f) return null
+        val firstX = codes.first().centerX
+        val indexed = codes.map { token ->
+            Math.round((token.centerX - firstX) / spacing0) to token
+        }
+        val slots = (indexed.maxOf { it.first } + 1)
+        if (slots > daysInMonth) return null
+        val fit = linearFit(
+            indexed.map { (index, token) ->
+                index.toDouble() to token.centerX.toDouble()
+            }
+        ) ?: return null
+        val (spacing, origin) = fit
+        if (spacing <= 0.0) return null
+        val height = codes.map { it.height }.average().toFloat()
+        if (spacing < height * 0.7) return null
+        val fitting = indexed.count { (index, token) ->
+            abs(token.centerX - (origin + spacing * index)) <=
+                maxOf(6.0, spacing * 0.4)
+        }
+        if (fitting < codes.size * 0.9) return null
+
+        var offset = 0
+        var uncertain = false
+        if (slots < daysInMonth) {
+            // ¿Faltan días al principio o al final? Solo lo resuelven
+            // los números de día que sí se hayan leído sobre la fila.
+            val dayAnchors = tokens.mapNotNull { token ->
+                if (token.centerY >= rowY - tolerance) {
+                    return@mapNotNull null
+                }
+                parseDayNumber(token.text)?.let { it to token.centerX }
+            }.groupBy({ it.first }, { it.second })
+                .mapValues { (_, xs) -> xs.sorted()[xs.size / 2] }
+            val anchorFit = if (dayAnchors.size >= 3) {
+                linearFit(
+                    dayAnchors.map { (day, x) ->
+                        day.toDouble() to x.toDouble()
+                    }
+                )
+            } else {
+                null
+            }
+            val anchored = anchorFit?.takeIf { (anchorSlope, _) ->
+                abs(anchorSlope - spacing) <= spacing * 0.25
+            }?.let { (anchorSlope, anchorOrigin) ->
+                val dayOneX = anchorOrigin + anchorSlope
+                Math.round((origin - dayOneX) / spacing).toInt()
+            }
+            if (anchored != null && anchored in 0..(daysInMonth - slots)) {
+                offset = anchored
+            } else {
+                uncertain = true
+            }
+        }
+        val header = DayHeader(
+            columns = (1..daysInMonth).associateWith { day ->
+                (origin + spacing * (day - 1 - offset)).toFloat()
+            },
+            centerY = rowY - tolerance * 2f,
+            height = height,
+            spacing = spacing.toFloat(),
+            uncertain = uncertain
         )
+        return InferredGrid(header, rowY, tolerance)
     }
 
     /**
@@ -500,5 +689,39 @@ object DefaultShiftMigration {
             shifts + bt
         }
         return Outcome(updated, markAdded = true)
+    }
+}
+
+/**
+ * Escalado previo al OCR, lógica pura. En una imagen pequeña
+ * (1280×223 la de Jefe) las celdas miden ~30px y ML Kit pierde los
+ * números de día; ampliar 2-3× con filtrado le da texto legible.
+ * En fotos grandes de cámara no se amplía y se limita el lado
+ * mayor para no disparar la memoria.
+ */
+object CarteleraImageScale {
+
+    /** Lado mayor objetivo tras escalar, en píxeles. */
+    const val TARGET_LONG_SIDE = 3600
+
+    /** Tope de píxeles del bitmap que entra al OCR (~16 MP). */
+    const val MAX_PIXELS = 16_000_000L
+
+    fun factor(width: Int, height: Int): Float {
+        if (width <= 0 || height <= 0) return 1f
+        val longSide = maxOf(width, height)
+        var factor = when {
+            longSide < TARGET_LONG_SIDE ->
+                (TARGET_LONG_SIDE.toFloat() / longSide).coerceAtMost(3.5f)
+            else -> TARGET_LONG_SIDE.toFloat() / longSide
+        }
+        // Que el resultado no pase del tope de píxeles.
+        val pixels = width.toDouble() * height * factor * factor
+        if (pixels > MAX_PIXELS) {
+            factor = Math.sqrt(
+                MAX_PIXELS.toDouble() / (width.toDouble() * height)
+            ).toFloat()
+        }
+        return factor
     }
 }
