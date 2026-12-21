@@ -75,6 +75,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -314,12 +315,20 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) viewModel.onCarteleraImagePicked(uri)
     }
-    var carteleraPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    // La URI se guarda como String en estado salvable: con remember
+    // a secas, girar el móvil recrea la actividad, la URI se pierde
+    // y la foto de la cámara se ignoraba en silencio.
+    var carteleraPhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
     val carteleraCameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { success ->
-        val uri = carteleraPhotoUri
-        if (success && uri != null) viewModel.onCarteleraImagePicked(uri)
+        val uri = carteleraPhotoUri?.let { Uri.parse(it) }
+        carteleraPhotoUri = null
+        when {
+            success && uri != null -> viewModel.onCarteleraImagePicked(uri)
+            success -> viewModel.onCarteleraCameraPhotoLost()
+            // Cancelada por el usuario: sin mensaje, vuelve a la hoja.
+        }
     }
     LaunchedEffect(state.showExport) {
         if (state.showExport) {
@@ -694,7 +703,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                     val uri = FileProvider.getUriForFile(
                         context, "${context.packageName}.fileprovider", file
                     )
-                    carteleraPhotoUri = uri
+                    carteleraPhotoUri = uri.toString()
                     carteleraCameraLauncher.launch(uri)
                 } catch (e: Exception) {
                     Toast.makeText(
@@ -710,7 +719,8 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 viewModel.confirmCartelera()
             },
             onCancelPreview = { viewModel.cancelCarteleraPreview() },
-            onDismiss = { viewModel.dismissCartelera() }
+            onDismiss = { viewModel.dismissCartelera() },
+            onSetCreateMissingBt = { viewModel.setCarteleraCreateMissingBt(it) }
         )
     }
     backupPreview?.let { preview ->

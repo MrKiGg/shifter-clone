@@ -15,6 +15,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        // Solo ARM (decisión de Jefe, 2026-12-21): las librerías
+        // nativas de ML Kit para x86/x86_64 engordaban el APK de
+        // 19,8 a 64,4 MB. El APK deja de servir para emuladores
+        // x86; en el móvil ARM de Jefe funciona igual.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -62,8 +69,9 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // OCR en el dispositivo para importar la cartelera desde foto.
-    // Variante bundled: el modelo viaja en el APK (engorda unos MB,
-    // ver PR) y la foto no sale del móvil ni necesita red.
+    // Variante bundled: el modelo viaja en el APK y la foto no sale
+    // del móvil ni necesita red. El tamaño se contiene con los
+    // abiFilters ARM de arriba.
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
     implementation("androidx.glance:glance-appwidget:1.1.1")

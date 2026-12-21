@@ -84,7 +84,7 @@ object CarteleraParser {
     )
 
     fun parse(elements: List<OcrElement>): Result {
-        val tokens = expandTokens(elements)
+        val tokens = deskewTokens(expandTokens(elements))
         if (tokens.isEmpty()) {
             return Result.Error(
                 "No he leído ningún texto en la foto. Prueba con una " +
@@ -189,8 +189,8 @@ object CarteleraParser {
     /**
      * Turno de la app para cada código, buscado por abreviatura y
      * luego por nombre. IG es el turno Tarde que ya existe y D el
-     * descanso (Libre). Null si falta: la previa avisa y al confirmar
-     * se crea desde la plantilla por defecto, nunca se pinta a ciegas.
+     * descanso (Libre). Null si falta: la previa avisa; BT solo se crea si el usuario
+     * lo elige explícitamente (ver [effectiveCode]).
      */
     fun resolveShift(code: Code, shifts: List<Shift>): Shift? {
         fun byAbbreviation(vararg abbreviations: String): Shift? =
@@ -210,6 +210,21 @@ object CarteleraParser {
             Code.D -> byAbbreviation("L", "D") ?: byName("libre", "descanso")
         }
     }
+
+    /**
+     * Código que realmente se pintará. BT es especial: si Jefe borró
+     * el turno BT, importar no lo resucita en silencio; esos días
+     * quedan vacíos salvo que en la previa elija crear BT
+     * explícitamente ([createMissingBt]).
+     */
+    fun effectiveCode(
+        code: Code?,
+        shifts: List<Shift>,
+        createMissingBt: Boolean
+    ): Code? =
+        if (code == Code.BT && !createMissingBt &&
+            resolveShift(Code.BT, shifts) == null
+        ) null else code
 
     /** Plantilla por defecto para crear el turno que falte. */
     fun defaultShiftFor(code: Code): Shift {
@@ -258,6 +273,45 @@ object CarteleraParser {
             }
         }
         return out
+    }
+
+    /**
+     * Corrección de inclinación: una foto girada ~1-2° desplaza la
+     * Y de la derecha de la tabla decenas de píxeles y la agrupación
+     * por filas se rompe. Se estima la pendiente (dy/dx) por
+     * regresión sobre los números de día 01..31, que forman una fila
+     * larga y regular, y se normaliza la Y de cada token según su X.
+     * Pendientes absurdas (>~5°) se descartan: eso ya no es una
+     * cartelera ligeramente inclinada.
+     */
+    private fun deskewTokens(tokens: List<OcrElement>): List<OcrElement> {
+        val dayTokens = tokens.mapNotNull { token ->
+            val value = token.text.trim().trim('.', ',', '|')
+                .toIntOrNull()?.takeIf { it in 1..31 }
+            value?.let { token }
+        }
+        val distinctDays = dayTokens.map {
+            it.text.trim().trim('.', ',', '|').toInt()
+        }.distinct()
+        if (distinctDays.size < 10) return tokens
+        val meanX = dayTokens.map { it.centerX }.average()
+        val meanY = dayTokens.map { it.centerY }.average()
+        var covariance = 0.0
+        var variance = 0.0
+        for (token in dayTokens) {
+            val dx = token.centerX - meanX
+            covariance += dx * (token.centerY - meanY)
+            variance += dx * dx
+        }
+        if (variance <= 0.0) return tokens
+        val slope = (covariance / variance).toFloat()
+        // tan(5°) ≈ 0,0875; por debajo de ~0,1° no hay nada que corregir.
+        if (abs(slope) < 0.002f || abs(slope) > 0.0875f) return tokens
+        val refX = meanX.toFloat()
+        return tokens.map { token ->
+            val shift = slope * (token.centerX - refX)
+            token.copy(top = token.top - shift, bottom = token.bottom - shift)
+        }
     }
 
     private fun detectYearMonth(tokens: List<OcrElement>): YearMonth? {

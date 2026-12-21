@@ -7,6 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.sin
 import java.time.YearMonth
 
 /**
@@ -157,6 +159,78 @@ class CarteleraParserTest {
         val sinBt = shifts.filter { it.abbreviation != "BT" }
         assertNull(CarteleraParser.resolveShift(Code.BT, sinBt))
         assertEquals("BT", CarteleraParser.defaultShiftFor(Code.BT).abbreviation)
+    }
+
+    /** Gira los centros como una foto inclinada; cajas axis-aligned. */
+    private fun rotated(elements: List<OcrElement>, degrees: Double): List<OcrElement> {
+        val cx = 1060.0
+        val cy = 140.0
+        val radians = Math.toRadians(degrees)
+        return elements.map { e ->
+            val dx = e.centerX - cx
+            val dy = e.centerY - cy
+            val x = cx + dx * cos(radians) - dy * sin(radians)
+            val y = cy + dx * sin(radians) + dy * cos(radians)
+            element(e.text, x.toFloat(), y.toFloat())
+        }
+    }
+
+    @Test
+    fun `foto inclinada uno y dos grados en ambos sentidos`() {
+        val base = cartelera(listOf("Urtarrila", "/", "Enero", "2027"))
+        for (degrees in listOf(1.0, -1.0, 2.0, -2.0)) {
+            val result = CarteleraParser.parse(rotated(base, degrees))
+            val parsed = (result as? CarteleraParser.Result.Ok)?.parsed
+                ?: throw AssertionError(
+                    "Inclinación $degrees°: ${(result as CarteleraParser.Result.Error).message}"
+                )
+            assertEquals(
+                "Inclinación $degrees°",
+                realEnero2027,
+                parsed.cells.map { it.code?.name }
+            )
+            assertTrue(
+                "Inclinación $degrees° sin dudosas",
+                parsed.cells.none { it.doubtful }
+            )
+        }
+    }
+
+    @Test
+    fun `sin etiquetas la foto inclinada tambien lee el plan real`() {
+        val base = cartelera(listOf("Urtarrila", "2027"), labels = false)
+        val result = CarteleraParser.parse(rotated(base, 1.5))
+        val parsed = (result as CarteleraParser.Result.Ok).parsed
+        assertEquals(realEnero2027, parsed.cells.map { it.code?.name })
+    }
+
+    @Test
+    fun `BT borrado no resucita al importar sin eleccion explicita`() {
+        val sinBt = Shift.DEFAULT_SHIFTS.filter { it.abbreviation != "BT" }
+        // Sin elegir crear BT: los días BT se pintan vacíos.
+        assertNull(
+            CarteleraParser.effectiveCode(Code.BT, sinBt, createMissingBt = false)
+        )
+        // Eligiendo crear BT en la previa: se pinta BT.
+        assertEquals(
+            Code.BT,
+            CarteleraParser.effectiveCode(Code.BT, sinBt, createMissingBt = true)
+        )
+        // Con BT existente, la elección no importa.
+        assertEquals(
+            Code.BT,
+            CarteleraParser.effectiveCode(
+                Code.BT, Shift.DEFAULT_SHIFTS, createMissingBt = false
+            )
+        )
+        // El resto de códigos no se ve afectado.
+        assertEquals(
+            Code.M,
+            CarteleraParser.effectiveCode(Code.M, sinBt, createMissingBt = false)
+        )
+        assertNull(
+            CarteleraParser.effectiveCode(null, sinBt, createMissingBt = false)
+        )
     }
 
     @Test

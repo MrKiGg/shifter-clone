@@ -35,20 +35,24 @@ class CarteleraScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test
-    fun carteleraPreview() {
+    private fun enero2027Cells(): List<CarteleraParser.Cell> {
         val codes = listOf(
             "D", "D", "D", "M", "M", "D", "M", "M", "M", "D",
             "IG", "BT", "M", "M", "M", "D", "D", "BT", "IG", "BT",
             "M", "M", "D", "D", "M", "BT", "IG", "BT", "M", "D", "D"
         )
-        val cells = codes.mapIndexed { index, name ->
+        return codes.mapIndexed { index, name ->
             CarteleraParser.Cell(
                 day = index + 1,
                 code = CarteleraParser.Code.valueOf(name),
                 doubtful = index + 1 == 11
             )
         }
+    }
+
+    @Test
+    fun carteleraPreview() {
+        val cells = enero2027Cells()
         composeRule.setContent {
             ShifterTheme(darkTheme = false) {
                 Box(
@@ -73,5 +77,36 @@ class CarteleraScreenshotTest {
         }
         composeRule.onNodeWithTag("cartelera-preview")
             .captureRoboImage("src/test/snapshots/cartelera_preview.png")
+    }
+
+    /** Sin turno BT: días BT en ámbar y elección explícita. */
+    @Test
+    fun carteleraPreviewSinBt() {
+        val cells = enero2027Cells()
+        composeRule.setContent {
+            ShifterTheme(darkTheme = false) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(top = 16.dp)
+                ) {
+                    CarteleraPreviewContent(
+                        preview = CarteleraPreviewState(
+                            yearMonth = YearMonth.of(2027, 1),
+                            center = "Basurto",
+                            cells = cells
+                        ),
+                        shifts = Shift.DEFAULT_SHIFTS
+                            .filter { it.abbreviation != "BT" },
+                        onCycleDay = {},
+                        onConfirm = {},
+                        onCancel = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("cartelera-preview")
+            .captureRoboImage("src/test/snapshots/cartelera_preview_sin_bt.png")
     }
 }

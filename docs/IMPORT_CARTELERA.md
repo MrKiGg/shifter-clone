@@ -8,7 +8,10 @@ galería (photo picker, sin permisos) o se hace con la cámara
 
 El OCR es ML Kit **bundled** (`com.google.mlkit:text-recognition`):
 el modelo viaja en el APK y la foto no sale del móvil ni necesita
-red. El coste es tamaño de APK (ver el PR de la fase).
+red. El coste es tamaño de APK: con todas las arquitecturas pasaba
+de 19,8 a 64,4 MB, así que el build lleva `abiFilters` solo ARM
+(`arm64-v8a` + `armeabi-v7a`, decisión de Jefe 2026-12-21). El APK
+deja de servir para emuladores x86/x86_64.
 
 ## Formato que se lee
 
@@ -27,13 +30,24 @@ teórico / Plan real / Guardias / Ausencias / Presencias.
   (borde ámbar). Nunca se inventa un turno.
 - Si no se detectan mes/año, la fila de días o el Plan real, error
   claro en español y no se pinta nada.
+- Foto ligeramente inclinada: el parser estima la pendiente de la
+  fila de días por regresión y normaliza las Y antes de agrupar
+  filas (probado a ±1° y ±2° en tests JVM).
 
 ## Vista previa y pintado
 
 Antes de pintar se enseña el mes traducido a turnos de la app, con
 el centro seleccionado. Tocar un día cicla
 Mañana → Tarde → BT → Libre → vacío. Si falta algún turno, la previa
-avisa y al confirmar se crea desde su plantilla por defecto.
+avisa y al confirmar se crea desde su plantilla por defecto, con
+una excepción: si falta BT (por ejemplo porque se borró) y la
+cartelera trae días BT, quedan en ámbar y la previa obliga a elegir
+«Crear turno BT» o «Dejar BT vacío»; importar nunca resucita un BT
+borrado en silencio.
+
+La URI de la foto de cámara se guarda en estado salvable
+(`rememberSaveable`): girar el móvil tras «Hacer foto» ya no pierde
+la foto, y si aun así volviera sin URI válida se avisa en español.
 
 Al confirmar se pinta ese mes en el centro seleccionado sustituyendo
 lo que hubiera esos días (vacío = sin turno ese día), con barra de
@@ -55,4 +69,6 @@ después, no resucita. En el cómputo horario BT ya contaba 7 h
 - `data/CarteleraOcr.kt`: adaptador ML Kit (elementos + cajas).
 - `ui/components/CarteleraImportSheet.kt`: hoja de origen y previa.
 - Tests: `CarteleraParserTest` (enero 2027 exacto, EU/ES, fallback
-  geométrico, dudosas, BT una vez) y captura Roborazzi de la previa.
+  geométrico, dudosas, inclinación ±1°/±2°, BT una vez y BT
+  borrado sin resucitar) y capturas Roborazzi de la previa con y
+  sin turno BT.

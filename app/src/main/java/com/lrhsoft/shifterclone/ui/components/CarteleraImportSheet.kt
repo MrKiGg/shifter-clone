@@ -62,7 +62,8 @@ fun CarteleraImportSheet(
     onCycleDay: (Int) -> Unit,
     onConfirm: () -> Unit,
     onCancelPreview: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSetCreateMissingBt: (Boolean) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     TxandakaModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -80,7 +81,8 @@ fun CarteleraImportSheet(
                 shifts = shifts,
                 onCycleDay = onCycleDay,
                 onConfirm = onConfirm,
-                onCancel = onCancelPreview
+                onCancel = onCancelPreview,
+                onSetCreateMissingBt = onSetCreateMissingBt
             )
         }
     }
@@ -90,7 +92,13 @@ fun CarteleraImportSheet(
 data class CarteleraPreviewState(
     val yearMonth: YearMonth,
     val center: String,
-    val cells: List<CarteleraParser.Cell>
+    val cells: List<CarteleraParser.Cell>,
+    /**
+     * Solo si no existe turno BT y la cartelera trae días BT: true
+     * si el usuario elige en la previa crear BT explícitamente.
+     * Por defecto false: importar nunca resucita un BT borrado.
+     */
+    val createMissingBt: Boolean = false
 )
 
 @Composable
@@ -178,11 +186,19 @@ fun CarteleraPreviewContent(
     onCycleDay: (Int) -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSetCreateMissingBt: (Boolean) -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
-    val doubtfulCount = preview.cells.count { it.doubtful }
+    val btMissing = preview.cells.any { it.code == CarteleraParser.Code.BT } &&
+        CarteleraParser.resolveShift(CarteleraParser.Code.BT, shifts) == null
+    val btUnresolved = btMissing && !preview.createMissingBt
+    val doubtfulCount = preview.cells.count {
+        it.doubtful || (btUnresolved && it.code == CarteleraParser.Code.BT)
+    }
+    // BT no se crea en silencio: tiene su propia elección abajo.
     val missing = preview.cells.mapNotNull { it.code }.distinct()
+        .filter { it != CarteleraParser.Code.BT }
         .filter { CarteleraParser.resolveShift(it, shifts) == null }
     Column(
         modifier = modifier
@@ -227,6 +243,51 @@ fun CarteleraPreviewContent(
                 color = scheme.onSurfaceVariant
             )
         }
+        if (btMissing) {
+            Spacer(Modifier.height(10.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(scheme.errorContainer)
+                    .padding(14.dp)
+            ) {
+                Text(
+                    text = "No tienes turno BT (¿lo borraste?) y la " +
+                        "cartelera trae días BT, marcados en ámbar. " +
+                        "No se recreará en silencio: elige crear el " +
+                        "turno BT 7:30–14:30 o dejar esos días vacíos.",
+                    fontSize = 13.sp,
+                    color = scheme.onErrorContainer
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    if (preview.createMissingBt) {
+                        Button(
+                            onClick = { onSetCreateMissingBt(true) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Crear turno BT", fontWeight = FontWeight.Bold) }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onSetCreateMissingBt(true) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Crear turno BT") }
+                    }
+                    Spacer(Modifier.size(10.dp))
+                    if (!preview.createMissingBt) {
+                        Button(
+                            onClick = { onSetCreateMissingBt(false) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Dejar BT vacío", fontWeight = FontWeight.Bold) }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onSetCreateMissingBt(false) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Dejar BT vacío") }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(14.dp))
         // Rejilla de días en filas de 7, como la tira de la cartelera.
         preview.cells.chunked(7).forEach { week ->
@@ -236,7 +297,9 @@ fun CarteleraPreviewContent(
             ) {
                 week.forEach { cell ->
                     CarteleraDayCell(
-                        cell = cell,
+                        cell = if (btUnresolved &&
+                            cell.code == CarteleraParser.Code.BT
+                        ) cell.copy(doubtful = true) else cell,
                         shift = cell.code?.let {
                             CarteleraParser.resolveShift(it, shifts)
                                 ?: CarteleraParser.defaultShiftFor(it)

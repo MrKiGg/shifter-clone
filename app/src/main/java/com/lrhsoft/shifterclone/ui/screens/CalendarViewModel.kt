@@ -837,9 +837,28 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun cancelCarteleraPreview() { _carteleraPreview.value = null }
 
     /**
+     * Elección explícita en la previa cuando falta el turno BT:
+     * crearlo o dejar los días BT vacíos. Nunca se recrea solo.
+     */
+    fun setCarteleraCreateMissingBt(create: Boolean) {
+        val preview = _carteleraPreview.value ?: return
+        _carteleraPreview.value = preview.copy(createMissingBt = create)
+    }
+
+    /** La cámara volvió con foto pero sin URI válida: avisar, no callar. */
+    fun onCarteleraCameraPhotoLost() {
+        _carteleraError.value =
+            "La foto de la cámara se ha perdido al volver a la app " +
+                "(por ejemplo al girar el móvil). Vuelve a hacerla o " +
+                "elige la foto desde la galería."
+        _showCartelera.value = true
+    }
+
+    /**
      * Pinta el mes de la previa en su centro, sustituyendo esos días
      * (vacío = sin turno). Crea antes el turno que falte desde su
-     * plantilla, guarda snapshot para deshacer y resincroniza
+     * plantilla (BT solo si se eligió en la previa), guarda
+     * snapshot para deshacer y resincroniza
      * alarmas de turno y widgets.
      */
     fun confirmCartelera() {
@@ -847,7 +866,13 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 var shifts = repo.shiftsFlow.first()
-                val needed = preview.cells.mapNotNull { it.code }.distinct()
+                // BT borrado no resucita: sin elección explícita en
+                // la previa, los días BT se pintan vacíos.
+                val needed = preview.cells.mapNotNull { cell ->
+                    CarteleraParser.effectiveCode(
+                        cell.code, shifts, preview.createMissingBt
+                    )
+                }.distinct()
                 val missing = needed.filter {
                     CarteleraParser.resolveShift(it, shifts) == null
                 }
@@ -871,7 +896,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                     key to (current[key]?.shiftIds ?: emptyList())
                 }
                 val updates = preview.cells.associate { cell ->
-                    val shiftId = cell.code?.let {
+                    val shiftId = CarteleraParser.effectiveCode(
+                        cell.code, shifts, preview.createMissingBt
+                    )?.let {
                         CarteleraParser.resolveShift(it, shifts)?.id
                     }
                     Triple(ym.year, ym.monthValue, cell.day) to
