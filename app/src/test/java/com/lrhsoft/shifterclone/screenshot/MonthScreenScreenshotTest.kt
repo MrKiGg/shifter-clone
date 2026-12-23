@@ -136,7 +136,16 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
             shiftIds = listOfNotNull(byAbbreviation[abbreviation]?.id)
         )
     }.toMap()
-    val assignments = december + january
+    // Vecino anterior visible en diciembre: 30 de noviembre con
+    // turno; los de enero ya salen del plan de enero (vecinos
+    // atenuados pero pintados, decisión de Jefe 2026-12-21).
+    val november = mapOf(
+        "2026-11-30" to DayAssignment(
+            year = 2026, month = 11, day = 30,
+            shiftIds = listOfNotNull(byAbbreviation["T"]?.id)
+        )
+    )
+    val assignments = december + january + november
     val notes = mapOf(
         "2026-12-14" to DayNote(
             year = 2026, month = 12, day = 14,
@@ -149,6 +158,10 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
         "2026-12-18" to DayNote(
             year = 2026, month = 12, day = 18,
             text = "Doble turno"
+        ),
+        "2027-1-3" to DayNote(
+            year = 2027, month = 1, day = 3,
+            text = "Guardia"
         ),
         "2026-12-24" to DayNote(
             year = 2026, month = 12, day = 24,
@@ -173,8 +186,6 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
             titleNext = "Enero 2027",
             titlePrevious = "Noviembre 2026",
             onCenterClick = {},
-            onPrevious = {},
-            onNext = {},
             onProfile = {},
             onContracts = {},
             onStats = {},
@@ -183,14 +194,16 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
         )
         TopTabBar(
             selected = TopTab.MONTH,
-            onSelect = {}
+            onSelect = {},
+            onPrevious = {},
+            onNext = {}
         )
         @Composable
         fun grid(yearMonth: YearMonth) {
             MonthGrid(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 4.dp),
                 yearMonth = yearMonth,
                 assignments = assignments,
                 shifts = shifts,

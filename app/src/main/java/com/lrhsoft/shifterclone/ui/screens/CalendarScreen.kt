@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,9 +61,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -353,20 +351,6 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 titleNext = monthTitle(monthTransition.baseMonth.plusMonths(1)),
                 titlePrevious = monthTitle(monthTransition.baseMonth.minusMonths(1)),
                 onCenterClick = { viewModel.openCentersPicker() },
-                onPrevious = {
-                    if (state.topTab == TopTab.MONTH) {
-                        animateMonth(-1)
-                    } else {
-                        viewModel.previousYearView()
-                    }
-                },
-                onNext = {
-                    if (state.topTab == TopTab.MONTH) {
-                        animateMonth(1)
-                    } else {
-                        viewModel.nextYearView()
-                    }
-                },
                 onProfile = { viewModel.openProfile() },
                 onContracts = { viewModel.openContracts() },
                 onStats = { viewModel.openStats() },
@@ -388,7 +372,11 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             )
         },
         bottomBar = {
-            if (state.topTab == TopTab.MONTH) Column {
+            // enableEdgeToEdge: sin este padding la barra de
+            // navegación de Android (atrás/inicio/recientes) tapa
+            // los botones inferiores y no se pueden pulsar.
+            Column(modifier = Modifier.navigationBarsPadding()) {
+              if (state.topTab == TopTab.MONTH) {
                 if (state.editMode == EditMode.PAINT) {
                     PaintPaletteBar(
                         shifts = state.shifts,
@@ -416,13 +404,28 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                     onPattern = { viewModel.openPatternBuilder() },
                     onShifts = { viewModel.openShiftsManager() }
                 )
+              }
             }
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             TopTabBar(
                 selected = state.topTab,
-                onSelect = { viewModel.setTopTab(it) }
+                onSelect = { viewModel.setTopTab(it) },
+                onPrevious = {
+                    if (state.topTab == TopTab.MONTH) {
+                        animateMonth(-1)
+                    } else {
+                        viewModel.previousYearView()
+                    }
+                },
+                onNext = {
+                    if (state.topTab == TopTab.MONTH) {
+                        animateMonth(1)
+                    } else {
+                        viewModel.nextYearView()
+                    }
+                }
             )
             if (state.patternAwaitingStart) {
                 PatternPickStartBanner(
@@ -838,8 +841,6 @@ internal fun TxandakaHeader(
     titleNext: String = title,
     titlePrevious: String = title,
     onCenterClick: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
     onProfile: () -> Unit,
     onContracts: () -> Unit,
     onStats: () -> Unit,
@@ -858,14 +859,14 @@ internal fun TxandakaHeader(
             .fillMaxWidth()
             .background(extra.header)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "TXANDAKA",
                 color = extra.onHeader,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 letterSpacing = 2.sp
             )
             Spacer(Modifier.weight(1f))
@@ -879,14 +880,14 @@ internal fun TxandakaHeader(
                         RoundedCornerShape(999.dp)
                     )
                     .clickable { onCenterClick() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = selectedCenter,
                     color = extra.onHeader,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -894,11 +895,11 @@ internal fun TxandakaHeader(
                     Icons.Default.KeyboardArrowDown,
                     contentDescription = "Elegir centro",
                     tint = extra.onHeader,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
             Box {
-                IconButton(onClick = { menuExpanded = true }) {
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Default.MoreVert,
                         contentDescription = "Más acciones",
@@ -953,21 +954,22 @@ internal fun TxandakaHeader(
             }
         }
         Row(
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Título con fundido corto sincronizado con el parallax:
             // el saliente se desplaza con el gesto y se atenúa, el
             // entrante aparece desde el lado contrario. El progreso
             // se lee aquí dentro para no recomponer el resto.
-            Box(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
+            Box {
                 val progress = titleProgress?.invoke() ?: 0f
                 if (progress == 0f) {
                     Text(
                         text = title,
                         color = extra.onHeader,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 27.sp,
+                        fontSize = 23.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -989,7 +991,7 @@ internal fun TxandakaHeader(
                         },
                         color = extra.onHeader,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 27.sp,
+                        fontSize = 23.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.graphicsLayer {
@@ -1003,29 +1005,15 @@ internal fun TxandakaHeader(
                     )
                 }
             }
-            IconButton(onClick = onPrevious) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "Anterior",
-                    tint = extra.onHeader
-                )
-            }
-            IconButton(onClick = onNext) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Siguiente",
-                    tint = extra.onHeader
-                )
+            Text(
+                text = subtitle,
+                color = extra.onHeaderMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             }
         }
-        Text(
-            text = subtitle,
-            color = extra.onHeaderMuted,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
     }
 }
 
@@ -1097,38 +1085,54 @@ internal fun BottomModeBar(
     onPaint: () -> Unit, onEdit: () -> Unit, onPattern: () -> Unit, onShifts: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = scheme.primary,
-        selectedTextColor = scheme.primary,
-        unselectedIconColor = scheme.onSurfaceVariant,
-        unselectedTextColor = scheme.onSurfaceVariant,
-        indicatorColor = scheme.primaryContainer
-    )
-    NavigationBar(containerColor = scheme.surface, tonalElevation = 4.dp) {
-        NavigationBarItem(
-            selected = mode == EditMode.PAINT, onClick = onPaint,
-            icon = { Icon(Icons.Default.Brush, contentDescription = null) },
-            label = { Text("Pintar", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = itemColors
+    // Barra propia compacta (~54dp) en vez de NavigationBar (80dp):
+    // el alto que sobra va a la rejilla del mes.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.surface)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BottomModeItem(
+            selected = mode == EditMode.PAINT, label = "Pintar",
+            icon = Icons.Default.Brush, onClick = onPaint
         )
-        NavigationBarItem(
-            selected = mode == EditMode.EDIT, onClick = onEdit,
-            icon = { Icon(Icons.Default.Edit, contentDescription = null) },
-            label = { Text("Editar", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = itemColors
+        BottomModeItem(
+            selected = mode == EditMode.EDIT, label = "Editar",
+            icon = Icons.Default.Edit, onClick = onEdit
         )
-        NavigationBarItem(
-            selected = patternActive, onClick = onPattern,
-            icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-            label = { Text("Patrón", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = itemColors
+        BottomModeItem(
+            selected = patternActive, label = "Patrón",
+            icon = Icons.Default.ContentCopy, onClick = onPattern
         )
-        NavigationBarItem(
-            selected = false, onClick = onShifts,
-            icon = { Icon(Icons.Default.List, contentDescription = null) },
-            label = { Text("Turnos", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-            colors = itemColors
+        BottomModeItem(
+            selected = false, label = "Turnos",
+            icon = Icons.Default.List, onClick = onShifts
         )
+    }
+}
+
+@Composable
+private fun BottomModeItem(
+    selected: Boolean,
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val content = if (selected) scheme.primary else scheme.onSurfaceVariant
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) scheme.primaryContainer else scheme.surface)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = content, modifier = Modifier.size(21.dp))
+        Text(label, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = content)
     }
 }
 
@@ -1144,8 +1148,8 @@ internal fun PaintPaletteBar(
             .fillMaxWidth()
             .background(scheme.background)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         PaletteChip(
@@ -1190,7 +1194,7 @@ private fun PaletteChip(
                 shape = RoundedCornerShape(999.dp)
             )
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
