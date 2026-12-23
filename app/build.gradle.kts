@@ -61,6 +61,11 @@ dependencies {
 
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
+    // Texto exacto del PDF de cartelera en el dispositivo
+    // (PdfBox-Android, Apache-2.0, API 19+): sin OCR, sin red y
+    // sin librerías nativas, así que ya no hacen falta abiFilters.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
 

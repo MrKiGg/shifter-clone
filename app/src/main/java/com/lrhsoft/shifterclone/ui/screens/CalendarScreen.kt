@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Brush
@@ -91,6 +92,7 @@ import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.ui.components.ApplyPatternDialog
 import com.lrhsoft.shifterclone.ui.components.BackupPreviewContent
 import com.lrhsoft.shifterclone.ui.components.BackupSheet
+import com.lrhsoft.shifterclone.ui.components.CarteleraImportSheet
 import com.lrhsoft.shifterclone.ui.components.CentersPickerSheet
 import com.lrhsoft.shifterclone.ui.components.ContractsSheet
 import com.lrhsoft.shifterclone.ui.components.DayDetailSheet
@@ -298,6 +300,18 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) viewModel.onBackupFilePicked(uri)
     }
+    // --- Importar cartelera desde PDF: selector de documentos,
+    // sin permisos; el texto se lee en el móvil ---
+    val showCartelera by viewModel.showCartelera.collectAsState()
+    val carteleraLoading by viewModel.carteleraLoading.collectAsState()
+    val carteleraError by viewModel.carteleraError.collectAsState()
+    val carteleraPreview by viewModel.carteleraPreview.collectAsState()
+    val showCarteleraConfirmBar by viewModel.showCarteleraConfirmBar.collectAsState()
+    val carteleraPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.onCarteleraPdfPicked(uri)
+    }
     LaunchedEffect(state.showExport) {
         if (state.showExport) {
             hasCalendarPermission = calendarPermissionGranted()
@@ -358,6 +372,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 onStats = { viewModel.openStats() },
                 onExport = { viewModel.openExport() },
                 onBackup = { viewModel.openBackup() },
+                onImportCartelera = { viewModel.openCartelera() },
                 onShareMonth = {
                     if (!monthTransition.isActive) {
                         shareMonthRequest = ShareMonthRequest(
@@ -419,6 +434,13 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 PatternApplyConfirmBar(
                     onAccept = { viewModel.acceptPatternApply() },
                     onUndo = { viewModel.undoPatternApply() }
+                )
+            }
+            if (showCarteleraConfirmBar) {
+                PatternApplyConfirmBar(
+                    text = "Cartelera aplicada",
+                    onAccept = { viewModel.acceptCarteleraApply() },
+                    onUndo = { viewModel.undoCarteleraApply() }
                 )
             }
             when (state.topTab) {
@@ -642,6 +664,25 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
             onDismiss = { viewModel.dismissBackup() }
         )
     }
+    if (showCartelera) {
+        CarteleraImportSheet(
+            loading = carteleraLoading,
+            errorMessage = carteleraError,
+            preview = carteleraPreview,
+            shifts = state.shifts,
+            onPickPdf = {
+                carteleraPdfLauncher.launch(arrayOf("application/pdf"))
+            },
+            onCycleDay = { viewModel.cycleCarteleraDay(it) },
+            onConfirm = {
+                if (state.shifts.any { it.autoAlarm }) ensureAlarmPermissions()
+                viewModel.confirmCartelera()
+            },
+            onCancelPreview = { viewModel.cancelCarteleraPreview() },
+            onDismiss = { viewModel.dismissCartelera() },
+            onSetCreateMissingBt = { viewModel.setCarteleraCreateMissingBt(it) }
+        )
+    }
     backupPreview?.let { preview ->
         AlertDialog(
             shape = RoundedCornerShape(24.dp),
@@ -804,6 +845,7 @@ internal fun TxandakaHeader(
     onStats: () -> Unit,
     onExport: () -> Unit,
     onBackup: () -> Unit = {},
+    onImportCartelera: () -> Unit = {},
     onShareMonth: () -> Unit = {},
     onToday: () -> Unit,
     modifier: Modifier = Modifier
@@ -891,6 +933,11 @@ internal fun TxandakaHeader(
                         text = { Text("Copia de seguridad") },
                         leadingIcon = { Icon(Icons.Default.Backup, contentDescription = null) },
                         onClick = { menuExpanded = false; onBackup() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Importar cartelera desde PDF") },
+                        leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
+                        onClick = { menuExpanded = false; onImportCartelera() }
                     )
                     DropdownMenuItem(
                         text = { Text("Compartir mes como imagen") },
@@ -1006,7 +1053,8 @@ private fun todaySubtitle(state: CalendarUiState, today: LocalDate = LocalDate.n
 @Composable
 internal fun PatternApplyConfirmBar(
     onAccept: () -> Unit,
-    onUndo: () -> Unit
+    onUndo: () -> Unit,
+    text: String = "Patrón aplicado"
 ) {
     val extra = LocalTxandakaColors.current
     Row(
@@ -1020,7 +1068,7 @@ internal fun PatternApplyConfirmBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            "Patrón aplicado",
+            text,
             color = extra.onHeader,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
