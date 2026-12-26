@@ -40,6 +40,7 @@ import com.lrhsoft.shifterclone.model.DayNote
 import com.lrhsoft.shifterclone.model.Shift
 import com.lrhsoft.shifterclone.model.WorkContract
 import com.lrhsoft.shifterclone.ui.components.CalendarDayCell
+import com.lrhsoft.shifterclone.ui.components.MonthSheetWithSpiral
 import com.lrhsoft.shifterclone.ui.theme.LocalTxandakaColors
 import java.time.LocalDate
 import java.time.YearMonth
@@ -192,41 +193,46 @@ fun MonthPane(
                 }
             )
         }
-        if (transition.flipDirection != 0) {
-            // Flechas: paso de hoja. Al ir al siguiente gira la hoja
-            // actual y revela el entrante debajo; al ir al anterior
-            // baja la hoja del mes anterior sobre el actual.
-            val direction = transition.flipDirection
-            MonthFlipLayers(
-                progress = { transition.flipProgress.value },
-                direction = direction,
-                showBack = flipShowBack,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                below = {
-                    grid(
-                        if (direction > 0) incomingMonth else transition.baseMonth,
-                        interactive = false
-                    )
-                },
-                sheet = {
-                    grid(
-                        if (direction > 0) transition.baseMonth else incomingMonth,
-                        interactive = false
-                    )
-                }
-            )
-        } else {
-            MonthParallaxLayers(
-                progress = { transition.progress.value },
-                showIncoming = showIncoming,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                incoming = { grid(incomingMonth, interactive = false) },
-                current = { grid(transition.baseMonth, interactive = true) }
-            )
+        // Espiral metálica fija sobre el borde superior de la
+        // hoja: es el eje del flip y la hoja se desliza bajo ella
+        // en el parallax. Solo vista Mes.
+        MonthSheetWithSpiral(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (transition.flipDirection != 0) {
+                // Flechas: paso de hoja. Al ir al siguiente gira la hoja
+                // actual y revela el entrante debajo; al ir al anterior
+                // baja la hoja del mes anterior sobre el actual.
+                val direction = transition.flipDirection
+                MonthFlipLayers(
+                    progress = { transition.flipProgress.value },
+                    direction = direction,
+                    showBack = flipShowBack,
+                    modifier = Modifier.fillMaxSize(),
+                    below = {
+                        grid(
+                            if (direction > 0) incomingMonth else transition.baseMonth,
+                            interactive = false
+                        )
+                    },
+                    sheet = {
+                        grid(
+                            if (direction > 0) transition.baseMonth else incomingMonth,
+                            interactive = false
+                        )
+                    }
+                )
+            } else {
+                MonthParallaxLayers(
+                    progress = { transition.progress.value },
+                    showIncoming = showIncoming,
+                    modifier = Modifier.fillMaxSize(),
+                    incoming = { grid(incomingMonth, interactive = false) },
+                    current = { grid(transition.baseMonth, interactive = true) }
+                )
+            }
         }
     }
 }

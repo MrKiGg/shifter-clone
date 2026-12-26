@@ -17,6 +17,7 @@ Sistema visual de la fase 1. La identidad sale del icono de la app:
 | Texto | `#1A1A2E` | `#E8EAF6` | Texto principal |
 | Festivo | `#C62828` | `#EF9A9A` | Número del día festivo |
 | Nota | `#F9A825` | `#F9A825` | Icono de nota (y punto si la nota no tiene texto) |
+| Espiral metálica | `#565C6B`→`#E9ECF2`, ojal `#343947` | `#272C3B`→`#A7AFBF`, ojal `#04060E` | Anillas del borde superior de la hoja del mes |
 
 Formas: celda 7dp en la vista Mes compacta (12dp en la imagen
 compartida), tarjetas 16dp, pastillas 999dp. Separación de la
@@ -170,8 +171,8 @@ flechas (mueven el año como siempre).
   entrante, que ya está montado debajo y se descubre de abajo
   arriba; el reverso invade por encima de la fila de pestañas y
   se desvanece al final. Al ir al anterior, la hoja del mes
-  anterior baja desplegándose sobre el actual. Sin anillas
-  permanentes en esta fase. El título cambia a mitad de giro,
+  anterior baja desplegándose sobre el actual. El título cambia
+  a mitad de giro,
   cuando la hoja va de canto. Los toques de flecha durante el
   giro se encolan (tope ±4) y se ejecutan en orden.
 - Pintar no se rompe: el toque corto pinta como siempre y durante
@@ -181,10 +182,22 @@ flechas (mueven el año como siempre).
 - Rendimiento: solo `graphicsLayer` (translationX, escala, alfa);
   el progreso se lee dentro de la capa y no recompone las celdas.
   El mes entrante solo se compone durante el gesto o el cierre.
-- Capturas intermedias deterministas en CI: parallax a progreso
-  fijo −0,45 y flip a 0,62 (reverso visible), en claro y oscuro
-  (`month_parallax_light/dark.png`, `month_flip_light/dark.png`);
-  las capturas de mes en reposo no cambian.
+- Espiral metálica (pedida por Jefe el 2026-12-26, «para que
+  parezca un calendario físico»): fila de anillas plateadas
+  discretas sobre el borde superior de la hoja, solo en Mes —
+  Año, Resumen y la imagen compartida no la llevan—. Alambre de
+  12,5dp con degradado metálico y brillo desplazado, sombra
+  suave, ojal oscuro en la hoja e inclinación mínima alterna;
+  9–13 anillas según el ancho (12 en 412dp). Se reserva una
+  franja de 15dp sobre la hoja para que sobresalgan sin tapar la
+  fila de días de la semana. Quedan fijas como eje: la hoja gira
+  bajo ellas en el flip y se desliza bajo ellas en el parallax.
+  Decorativas, sin toques ni anuncio en lector de pantalla. En
+  oscuro el metal va más apagado.
+- Capturas deterministas en CI: mes en reposo, parallax a
+  progreso fijo −0,45 y flip a 0,62 (reverso visible), en claro
+  y oscuro, todas con la espiral (`month_light/dark.png`,
+  `month_parallax_light/dark.png`, `month_flip_light/dark.png`).
 
 ## Compartir el mes como imagen
 

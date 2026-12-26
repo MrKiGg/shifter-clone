@@ -17,6 +17,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.lrhsoft.shifterclone.model.DayAssignment
 import com.lrhsoft.shifterclone.model.DayNote
 import com.lrhsoft.shifterclone.model.Shift
+import com.lrhsoft.shifterclone.ui.components.MonthSheetWithSpiral
 import com.lrhsoft.shifterclone.ui.screens.BottomModeBar
 import com.lrhsoft.shifterclone.ui.screens.EditMode
 import com.lrhsoft.shifterclone.ui.screens.MonthGrid
@@ -240,25 +241,28 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f, flipProgress: Float
                 onDayLongClick = { _, _, _ -> }
             )
         }
-        if (flipProgress != 0f) {
-            MonthFlipLayers(
-                progress = { flipProgress },
-                direction = 1,
-                showBack = true,
-                modifier = Modifier.weight(1f),
-                below = { grid(YearMonth.of(2027, 1)) },
-                sheet = { grid(YearMonth.of(2026, 12)) }
-            )
-        } else if (parallaxProgress == 0f) {
-            Box(Modifier.weight(1f)) { grid(YearMonth.of(2026, 12)) }
-        } else {
-            MonthParallaxLayers(
-                progress = { parallaxProgress },
-                showIncoming = true,
-                modifier = Modifier.weight(1f),
-                incoming = { grid(YearMonth.of(2027, 1)) },
-                current = { grid(YearMonth.of(2026, 12)) }
-            )
+        // Misma espiral fija que en la app, sobre la hoja.
+        MonthSheetWithSpiral(modifier = Modifier.weight(1f)) {
+            if (flipProgress != 0f) {
+                MonthFlipLayers(
+                    progress = { flipProgress },
+                    direction = 1,
+                    showBack = true,
+                    modifier = Modifier.fillMaxSize(),
+                    below = { grid(YearMonth.of(2027, 1)) },
+                    sheet = { grid(YearMonth.of(2026, 12)) }
+                )
+            } else if (parallaxProgress == 0f) {
+                Box(Modifier.fillMaxSize()) { grid(YearMonth.of(2026, 12)) }
+            } else {
+                MonthParallaxLayers(
+                    progress = { parallaxProgress },
+                    showIncoming = true,
+                    modifier = Modifier.fillMaxSize(),
+                    incoming = { grid(YearMonth.of(2027, 1)) },
+                    current = { grid(YearMonth.of(2026, 12)) }
+                )
+            }
         }
         PaintPaletteBar(
             shifts = shifts,

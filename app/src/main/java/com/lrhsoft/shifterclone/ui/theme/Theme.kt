@@ -47,6 +47,18 @@ object TxandakaColors {
     val OnSurfaceVariantLight = Color(0xFF5A5F7A)
     val OutlineLight = Color(0xFFD6D9EA)
 
+    // Espiral metálica del borde superior de la hoja del mes:
+    // degradado plateado (borde oscuro, cuerpo, brillo) y ojal.
+    // En oscuro el metal va más apagado para no brillar de más.
+    val SpiralMetalDarkLight = Color(0xFF565C6B)
+    val SpiralMetalMidLight = Color(0xFFA9B0BF)
+    val SpiralMetalLightLight = Color(0xFFE9ECF2)
+    val SpiralHoleLight = Color(0xFF343947)
+    val SpiralMetalDarkDark = Color(0xFF272C3B)
+    val SpiralMetalMidDark = Color(0xFF677082)
+    val SpiralMetalLightDark = Color(0xFFA7AFBF)
+    val SpiralHoleDark = Color(0xFF04060E)
+
     val BackgroundDark = Color(0xFF0D1021)
     val SurfaceDark = Color(0xFF171B33)
     val SurfaceVariantDark = Color(0xFF232B63)
@@ -70,7 +82,13 @@ data class TxandakaExtraColors(
     val contractBanner: Color,
     val onContractBanner: Color,
     /** Importes/balances positivos: menta oscura en claro, menta en oscuro. */
-    val positive: Color
+    val positive: Color,
+    /** Degradado del alambre de la espiral: oscuro → cuerpo → brillo. */
+    val spiralMetalDark: Color,
+    val spiralMetalMid: Color,
+    val spiralMetalLight: Color,
+    /** Ojal oscuro de la hoja por el que entra cada anilla. */
+    val spiralHole: Color
 )
 
 val LocalTxandakaColors = staticCompositionLocalOf {
@@ -84,7 +102,11 @@ val LocalTxandakaColors = staticCompositionLocalOf {
         noteDot = TxandakaColors.NoteAmber,
         contractBanner = TxandakaColors.Mint.copy(alpha = 0.45f),
         onContractBanner = TxandakaColors.Indigo,
-        positive = TxandakaColors.MintDark
+        positive = TxandakaColors.MintDark,
+        spiralMetalDark = TxandakaColors.SpiralMetalDarkLight,
+        spiralMetalMid = TxandakaColors.SpiralMetalMidLight,
+        spiralMetalLight = TxandakaColors.SpiralMetalLightLight,
+        spiralHole = TxandakaColors.SpiralHoleLight
     )
 }
 
@@ -102,7 +124,11 @@ private fun extraColors(darkTheme: Boolean): TxandakaExtraColors =
             noteDot = TxandakaColors.NoteAmber,
             contractBanner = TxandakaColors.MintDark.copy(alpha = 0.35f),
             onContractBanner = TxandakaColors.Mint,
-            positive = TxandakaColors.Mint
+            positive = TxandakaColors.Mint,
+            spiralMetalDark = TxandakaColors.SpiralMetalDarkDark,
+            spiralMetalMid = TxandakaColors.SpiralMetalMidDark,
+            spiralMetalLight = TxandakaColors.SpiralMetalLightDark,
+            spiralHole = TxandakaColors.SpiralHoleDark
         )
     } else {
         TxandakaExtraColors(
@@ -115,7 +141,11 @@ private fun extraColors(darkTheme: Boolean): TxandakaExtraColors =
             noteDot = TxandakaColors.NoteAmber,
             contractBanner = TxandakaColors.Mint.copy(alpha = 0.45f),
             onContractBanner = TxandakaColors.Indigo,
-            positive = TxandakaColors.MintDark
+            positive = TxandakaColors.MintDark,
+            spiralMetalDark = TxandakaColors.SpiralMetalDarkLight,
+            spiralMetalMid = TxandakaColors.SpiralMetalMidLight,
+            spiralMetalLight = TxandakaColors.SpiralMetalLightLight,
+            spiralHole = TxandakaColors.SpiralHoleLight
         )
     }
 
