@@ -10,6 +10,7 @@ Sistema visual de la fase 1. La identidad sale del icono de la app:
 |---|---|---|---|
 | Índigo | `#1B1464` | cabecera `#120E45` | Marca, cabecera, seleccionado |
 | Menta | `#B8D4C8` | `#B8D4C8` | Subtítulo, contorno del mes en oscuro |
+| Azul Osakidetza | `#282182` | `#282182` | Banda del mini calendario de cabecera (Pantone 273, RGB 40-33-130, manual oficial; solo el color, sin su logo) |
 | Fondo | `#F6F7FB` | `#0D1021` | Fondo de pantalla |
 | Superficie | `#FFFFFF` | `#171B33` | Celdas sin turno, barra inferior |
 | Superficie variante | `#E8EAF6` | `#232B63` | Segmentado, chips neutros |
@@ -75,7 +76,10 @@ con el contorno del mes.
 
 ## Cabecera y navegación
 
-Cabecera índigo con marca TXANDAKA, selector de centro en pastilla y
+Cabecera índigo con mini calendario (cuerpo blanco, banda Azul
+Osakidetza `#282182`, anillas y puntitos menta; opción A elegida
+por Jefe el 2026-12-26) junto a la marca TXANDAKA, selector de
+centro en pastilla y
 menú de desbordamiento (Perfil, Contratos, Estadísticas, Exportar,
 Hoy). Título grande del mes/año/resumen con flechas y subtítulo con el
 turno de hoy. Segmentado en pastilla Mes/Año/Resumen, paleta de pintar

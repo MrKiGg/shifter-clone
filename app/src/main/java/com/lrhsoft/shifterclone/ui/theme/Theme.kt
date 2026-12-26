@@ -27,6 +27,14 @@ object TxandakaColors {
     val IndigoTint = Color(0xFFE2E6FA)
     val IndigoLight = Color(0xFFAEB6E8)
     val Mint = Color(0xFFB8D4C8)
+
+    /**
+     * Azul Osakidetza oficial: Pantone 273, RGB 40-33-130, según
+     * el Manual de Identidad Gráfica Corporativa de Osakidetza.
+     * Solo se usa el color (banda del mini calendario de la
+     * cabecera), nunca su logo: Txandaka no es una app oficial.
+     */
+    val OsakidetzaBlue = Color(0xFF282182)
     val MintDark = Color(0xFF2F6B57)
     val Holiday = Color(0xFFC62828)
     val HolidayDark = Color(0xFFEF9A9A)
