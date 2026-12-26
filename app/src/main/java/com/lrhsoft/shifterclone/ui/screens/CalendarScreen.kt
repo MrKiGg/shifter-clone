@@ -345,7 +345,17 @@ fun CalendarScreen(viewModel: CalendarViewModel = viewModel()) {
                 title = headerTitle,
                 subtitle = headerSubtitle,
                 titleProgress = if (state.topTab == TopTab.MONTH) {
-                    { monthTransition.progress.value }
+                    {
+                        // En el flip el título cambia a mitad de
+                        // giro, cuando la hoja va de canto; el signo
+                        // sigue la convención del parallax.
+                        if (monthTransition.flipDirection != 0) {
+                            -monthTransition.flipDirection *
+                                monthTransition.flipProgress.value
+                        } else {
+                            monthTransition.progress.value
+                        }
+                    }
                 } else {
                     null
                 },

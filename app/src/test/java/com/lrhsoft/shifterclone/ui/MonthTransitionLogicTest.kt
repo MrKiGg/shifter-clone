@@ -1,5 +1,6 @@
 package com.lrhsoft.shifterclone.ui
 
+import com.lrhsoft.shifterclone.ui.screens.MonthFlipLogic
 import com.lrhsoft.shifterclone.ui.screens.MonthTransitionLogic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,5 +62,47 @@ class MonthTransitionLogicTest {
         // Mes anterior: espejo desde la izquierda.
         assertEquals(-0.35f * 0.55f, MonthTransitionLogic.incomingTranslation(0.45f), 0.001f)
         assertEquals(0f, MonthTransitionLogic.incomingTranslation(1f), 0.001f)
+    }
+
+    @Test
+    fun `flip siguiente gira de 0 a 180 y anterior al reves`() {
+        assertEquals(0f, MonthFlipLogic.angleDegrees(0f, 1), 0.001f)
+        assertEquals(90f, MonthFlipLogic.angleDegrees(0.5f, 1), 0.001f)
+        assertEquals(180f, MonthFlipLogic.angleDegrees(1f, 1), 0.001f)
+        assertEquals(180f, MonthFlipLogic.angleDegrees(0f, -1), 0.001f)
+        assertEquals(90f, MonthFlipLogic.angleDegrees(0.5f, -1), 0.001f)
+        assertEquals(0f, MonthFlipLogic.angleDegrees(1f, -1), 0.001f)
+    }
+
+    @Test
+    fun `reverso visible solo pasados los 90 grados`() {
+        assertFalse(MonthFlipLogic.showBack(89f))
+        assertFalse(MonthFlipLogic.showBack(90f))
+        assertTrue(MonthFlipLogic.showBack(91f))
+    }
+
+    @Test
+    fun `sombra e inclinacion maximas a mitad de giro`() {
+        assertEquals(0f, MonthFlipLogic.shadowAlpha(0f), 0.001f)
+        assertEquals(0.20f, MonthFlipLogic.shadowAlpha(0.5f), 0.001f)
+        assertEquals(0f, MonthFlipLogic.shadowAlpha(1f), 0.001f)
+        assertEquals(-1.1f, MonthFlipLogic.tiltDegrees(0.5f), 0.001f)
+    }
+
+    @Test
+    fun `hoja se desvanece al salir y aparece al entrar`() {
+        assertEquals(1f, MonthFlipLogic.sheetAlpha(0f, 1), 0.001f)
+        assertEquals(1f, MonthFlipLogic.sheetAlpha(0.86f, 1), 0.001f)
+        assertEquals(0f, MonthFlipLogic.sheetAlpha(1f, 1), 0.001f)
+        assertEquals(0f, MonthFlipLogic.sheetAlpha(0f, -1), 0.001f)
+        assertEquals(1f, MonthFlipLogic.sheetAlpha(0.14f, -1), 0.001f)
+        assertEquals(1f, MonthFlipLogic.sheetAlpha(1f, -1), 0.001f)
+    }
+
+    @Test
+    fun `cara impresa se oscurece hasta ir de canto`() {
+        assertEquals(0f, MonthFlipLogic.frontShadeAlpha(0f), 0.001f)
+        assertEquals(0.12f, MonthFlipLogic.frontShadeAlpha(90f), 0.001f)
+        assertEquals(0.12f, MonthFlipLogic.frontShadeAlpha(180f), 0.001f)
     }
 }

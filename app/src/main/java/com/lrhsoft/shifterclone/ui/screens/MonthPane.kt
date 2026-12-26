@@ -68,7 +68,20 @@ fun MonthPane(
     // Solo booleanos derivados: el progreso en sí se lee en
     // graphicsLayer y no recompone las celdas en cada frame.
     val showIncoming by remember {
-        derivedStateOf { transition.progress.value != 0f }
+        derivedStateOf {
+            transition.progress.value != 0f || transition.flipDirection != 0
+        }
+    }
+    // Cara de la hoja del flip: solo cambia al pasar los 90°.
+    val flipShowBack by remember {
+        derivedStateOf {
+            MonthFlipLogic.showBack(
+                MonthFlipLogic.angleDegrees(
+                    transition.flipProgress.value,
+                    transition.flipDirection
+                )
+            )
+        }
     }
     val incomingMonth by remember {
         derivedStateOf { transition.incomingMonth() }
@@ -179,15 +192,42 @@ fun MonthPane(
                 }
             )
         }
-        MonthParallaxLayers(
-            progress = { transition.progress.value },
-            showIncoming = showIncoming,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            incoming = { grid(incomingMonth, interactive = false) },
-            current = { grid(transition.baseMonth, interactive = true) }
-        )
+        if (transition.flipDirection != 0) {
+            // Flechas: paso de hoja. Al ir al siguiente gira la hoja
+            // actual y revela el entrante debajo; al ir al anterior
+            // baja la hoja del mes anterior sobre el actual.
+            val direction = transition.flipDirection
+            MonthFlipLayers(
+                progress = { transition.flipProgress.value },
+                direction = direction,
+                showBack = flipShowBack,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                below = {
+                    grid(
+                        if (direction > 0) incomingMonth else transition.baseMonth,
+                        interactive = false
+                    )
+                },
+                sheet = {
+                    grid(
+                        if (direction > 0) transition.baseMonth else incomingMonth,
+                        interactive = false
+                    )
+                }
+            )
+        } else {
+            MonthParallaxLayers(
+                progress = { transition.progress.value },
+                showIncoming = showIncoming,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                incoming = { grid(incomingMonth, interactive = false) },
+                current = { grid(transition.baseMonth, interactive = true) }
+            )
+        }
     }
 }
 
