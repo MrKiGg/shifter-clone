@@ -17,6 +17,7 @@ Sistema visual de la fase 1. La identidad sale del icono de la app:
 | Texto | `#1A1A2E` | `#E8EAF6` | Texto principal |
 | Festivo | `#C62828` | `#EF9A9A` | Número del día festivo |
 | Nota | `#F9A825` | `#F9A825` | Icono de nota (y punto si la nota no tiene texto) |
+| Espiral metálica | `#565C6B`→`#E9ECF2`, ojal `#4A5064` | `#3A4152`→`#C9D0DD`, ojal `#04060E` | Anillas del borde superior de la hoja del mes |
 
 Formas: celda 7dp en la vista Mes compacta (12dp en la imagen
 compartida), tarjetas 16dp, pastillas 999dp. Separación de la
@@ -142,11 +143,13 @@ usuario elige para cada turno).
   RemoteViews en el launcher y no se puede capturar en JVM) con los
   mismos tokens y helpers; la captura de mes no cambia.
 
-## Transición entre meses: deslizamiento con parallax
+## Transición entre meses: parallax al arrastrar, paso de hoja con flechas
 
-Opción B elegida por Jefe el 2026-12-15 (frente al giro 3D de
-Shifter y al volteo de página). Solo en la vista Mes; Año y
-Resumen no cambian de gesto.
+Híbrido elegido por Jefe el 2026-12-26 a partir de una referencia
+de calendario de sobremesa con anillas: arrastrar desliza con
+parallax (opción B del 2026-12-15) y las flechas pasan la hoja.
+Solo en la vista Mes; Año y Resumen no cambian de gesto ni de
+flechas (mueven el año como siempre).
 
 - El arrastre horizontal sigue el dedo 1:1. El mes actual se
   desplaza con el dedo encogiendo hasta escala 0,96 y atenuándose
@@ -160,9 +163,18 @@ Resumen no cambian de gesto.
   arrastre, completa con muelle (spring, damping 0,88); un fling
   en contra devuelve el mes aunque se pasara el umbral. El estado
   del mes solo cambia al completar, sin salto al aterrizar.
-- Las flechas ‹ › de la cabecera animan la misma transición
-  completa; el título del mes funde y se desplaza 28dp en
-  sincronía, sin tocar el subtítulo de hoy.
+- Las flechas ‹ › hacen paso de hoja: al ir al mes siguiente la
+  hoja actual gira hacia arriba sobre su borde superior
+  (rotationX con perspectiva, 620 ms ease-out sin rebote),
+  mostrando el reverso en blanco con degradado, borde curvado
+  sombreado, leve inclinación y sombra difusa sobre el mes
+  entrante, que ya está montado debajo y se descubre de abajo
+  arriba; el reverso invade por encima de la fila de pestañas y
+  se desvanece al final. Al ir al anterior, la hoja del mes
+  anterior baja desplegándose sobre el actual. El título cambia
+  a mitad de giro,
+  cuando la hoja va de canto. Los toques de flecha durante el
+  giro se encolan (tope ±4) y se ejecutan en orden.
 - Pintar no se rompe: el toque corto pinta como siempre y durante
   el arrastre/cierre se ignoran los toques de pintado hasta
   aterrizar. Con «reducir animaciones» del sistema (escala de
@@ -170,9 +182,22 @@ Resumen no cambian de gesto.
 - Rendimiento: solo `graphicsLayer` (translationX, escala, alfa);
   el progreso se lee dentro de la capa y no recompone las celdas.
   El mes entrante solo se compone durante el gesto o el cierre.
-- Captura intermedia determinista en CI: progreso fijo −0,45
-  hacia enero, en claro y oscuro (`month_parallax_light/dark.png`);
-  las capturas de mes en reposo no cambian.
+- Espiral metálica (pedida por Jefe el 2026-12-26, «para que
+  parezca un calendario físico»): fila de anillas plateadas
+  discretas sobre el borde superior de la hoja, solo en Mes —
+  Año, Resumen y la imagen compartida no la llevan—. Alambre de
+  14dp con degradado metálico y brillo desplazado, sombra
+  suave, ojal oscuro en la hoja e inclinación mínima alterna;
+  9–13 anillas según el ancho (12 en 412dp). Se reserva una
+  franja de 15dp sobre la hoja para que sobresalgan sin tapar la
+  fila de días de la semana. Quedan fijas como eje: la hoja gira
+  bajo ellas en el flip y se desliza bajo ellas en el parallax.
+  Decorativas, sin toques ni anuncio en lector de pantalla. En
+  oscuro el metal va más apagado.
+- Capturas deterministas en CI: mes en reposo, parallax a
+  progreso fijo −0,45 y flip a 0,62 (reverso visible), en claro
+  y oscuro, todas con la espiral (`month_light/dark.png`,
+  `month_parallax_light/dark.png`, `month_flip_light/dark.png`).
 
 ## Compartir el mes como imagen
 

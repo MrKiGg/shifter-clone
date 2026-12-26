@@ -17,9 +17,11 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.lrhsoft.shifterclone.model.DayAssignment
 import com.lrhsoft.shifterclone.model.DayNote
 import com.lrhsoft.shifterclone.model.Shift
+import com.lrhsoft.shifterclone.ui.components.MonthSheetWithSpiral
 import com.lrhsoft.shifterclone.ui.screens.BottomModeBar
 import com.lrhsoft.shifterclone.ui.screens.EditMode
 import com.lrhsoft.shifterclone.ui.screens.MonthGrid
+import com.lrhsoft.shifterclone.ui.screens.MonthFlipLayers
 import com.lrhsoft.shifterclone.ui.screens.MonthParallaxLayers
 import com.lrhsoft.shifterclone.ui.screens.PaintPaletteBar
 import com.lrhsoft.shifterclone.ui.screens.TopTab
@@ -83,6 +85,30 @@ class MonthScreenScreenshotTest {
         composeRule.onRoot().captureRoboImage("src/test/snapshots/month_parallax_light.png")
     }
 
+    // Estado intermedio del paso de hoja con flechas hacia enero
+    // (progreso fijo 0,62): la hoja de diciembre ya va por el
+    // reverso en blanco sobre la fila de pestañas y enero queda
+    // al descubierto debajo.
+    @Test
+    fun monthFlipLight() {
+        composeRule.setContent {
+            ShifterTheme(darkTheme = false) {
+                MonthScreenFixture(flipProgress = 0.62f)
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/month_flip_light.png")
+    }
+
+    @Test
+    fun monthFlipDark() {
+        composeRule.setContent {
+            ShifterTheme(darkTheme = true) {
+                MonthScreenFixture(flipProgress = 0.62f)
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/month_flip_dark.png")
+    }
+
     @Test
     fun monthParallaxDark() {
         composeRule.setContent {
@@ -95,7 +121,7 @@ class MonthScreenScreenshotTest {
 }
 
 @Composable
-private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
+private fun MonthScreenFixture(parallaxProgress: Float = 0f, flipProgress: Float = 0f) {
     val shifts = Shift.DEFAULT_SHIFTS
     val byAbbreviation = shifts.associateBy { it.abbreviation }
     // Patrón de diciembre de 2026; el 18 lleva dos turnos (T + N).
@@ -178,10 +204,10 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
             selectedCenter = "Basurto",
             title = "Diciembre 2026",
             subtitle = "Hoy: Mañana 07:00–15:00",
-            titleProgress = if (parallaxProgress != 0f) {
-                { parallaxProgress }
-            } else {
-                null
+            titleProgress = when {
+                flipProgress != 0f -> ({ -flipProgress })
+                parallaxProgress != 0f -> ({ parallaxProgress })
+                else -> null
             },
             titleNext = "Enero 2027",
             titlePrevious = "Noviembre 2026",
@@ -215,16 +241,28 @@ private fun MonthScreenFixture(parallaxProgress: Float = 0f) {
                 onDayLongClick = { _, _, _ -> }
             )
         }
-        if (parallaxProgress == 0f) {
-            Box(Modifier.weight(1f)) { grid(YearMonth.of(2026, 12)) }
-        } else {
-            MonthParallaxLayers(
-                progress = { parallaxProgress },
-                showIncoming = true,
-                modifier = Modifier.weight(1f),
-                incoming = { grid(YearMonth.of(2027, 1)) },
-                current = { grid(YearMonth.of(2026, 12)) }
-            )
+        // Misma espiral fija que en la app, sobre la hoja.
+        MonthSheetWithSpiral(modifier = Modifier.weight(1f)) {
+            if (flipProgress != 0f) {
+                MonthFlipLayers(
+                    progress = { flipProgress },
+                    direction = 1,
+                    showBack = true,
+                    modifier = Modifier.fillMaxSize(),
+                    below = { grid(YearMonth.of(2027, 1)) },
+                    sheet = { grid(YearMonth.of(2026, 12)) }
+                )
+            } else if (parallaxProgress == 0f) {
+                Box(Modifier.fillMaxSize()) { grid(YearMonth.of(2026, 12)) }
+            } else {
+                MonthParallaxLayers(
+                    progress = { parallaxProgress },
+                    showIncoming = true,
+                    modifier = Modifier.fillMaxSize(),
+                    incoming = { grid(YearMonth.of(2027, 1)) },
+                    current = { grid(YearMonth.of(2026, 12)) }
+                )
+            }
         }
         PaintPaletteBar(
             shifts = shifts,
