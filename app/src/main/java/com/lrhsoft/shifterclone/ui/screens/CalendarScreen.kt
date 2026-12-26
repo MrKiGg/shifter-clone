@@ -103,6 +103,7 @@ import com.lrhsoft.shifterclone.ui.components.ShiftEditorDialog
 import com.lrhsoft.shifterclone.ui.components.ShareMonthCapture
 import com.lrhsoft.shifterclone.ui.components.ShareMonthRequest
 import com.lrhsoft.shifterclone.ui.components.ShiftsManagerScreen
+import com.lrhsoft.shifterclone.ui.components.TxandakaMiniCalendar
 import com.lrhsoft.shifterclone.ui.components.buildShareMonthIntent
 import com.lrhsoft.shifterclone.ui.components.StatsPeriod
 import com.lrhsoft.shifterclone.ui.components.StatsSheet
@@ -862,6 +863,10 @@ internal fun TxandakaHeader(
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // Mini calendario (opción A): decorativo junto a la
+            // marca; la fila la sigue marcando el botón ⋮ de 40dp.
+            TxandakaMiniCalendar()
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "TXANDAKA",
                 color = extra.onHeader,
