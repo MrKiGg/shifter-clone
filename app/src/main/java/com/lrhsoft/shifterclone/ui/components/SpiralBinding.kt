@@ -105,10 +105,10 @@ fun SpiralBinding(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.clearAndSetSemantics {}) {
         val widthDp = size.width / density
         val sheetTop = SpiralBindingLogic.RESERVE_TOP_DP.dp.toPx()
-        val ringWidth = 12.5.dp.toPx()
+        val ringWidth = 14.dp.toPx()
         val ringHeight = 21.dp.toPx()
-        val wire = 2.7.dp.toPx()
-        val holeCenterY = sheetTop + 4.dp.toPx()
+        val wire = 2.5.dp.toPx()
+        val holeCenterY = sheetTop + 2.6.dp.toPx()
 
         // Borde superior de la hoja: una línea fina que las
         // anillas cosen, con su sombra inmediata debajo.
@@ -149,16 +149,16 @@ fun SpiralBinding(modifier: Modifier = Modifier) {
                 // alambre, con el borde superior en sombra.
                 drawOval(
                     color = extra.spiralHole,
-                    topLeft = Offset(cx - 3.8.dp.toPx(), holeCenterY - 2.4.dp.toPx()),
-                    size = Size(7.6.dp.toPx(), 4.8.dp.toPx())
+                    topLeft = Offset(cx - 2.9.dp.toPx(), holeCenterY - 1.7.dp.toPx()),
+                    size = Size(5.8.dp.toPx(), 3.4.dp.toPx())
                 )
                 drawArc(
                     color = Color.Black.copy(alpha = 0.35f),
                     startAngle = 180f,
                     sweepAngle = 180f,
                     useCenter = false,
-                    topLeft = Offset(cx - 3.8.dp.toPx(), holeCenterY - 2.4.dp.toPx()),
-                    size = Size(7.6.dp.toPx(), 4.8.dp.toPx()),
+                    topLeft = Offset(cx - 2.9.dp.toPx(), holeCenterY - 1.7.dp.toPx()),
+                    size = Size(5.8.dp.toPx(), 3.4.dp.toPx()),
                     style = Stroke(width = 1.dp.toPx())
                 )
                 // Contorno oscuro del alambre, un pelo más ancho,
